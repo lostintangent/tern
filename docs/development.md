@@ -2,6 +2,16 @@
 
 Tern is a Swift 6.4 package for macOS 27. [Starling](https://github.com/lostintangent/starling) is its only package dependency. SwiftPM records the revision in `Package.resolved`.
 
+## Installing Tern
+
+From a checkout, use `swift run -c release tern .` to try it in this repository. For an installed copy, run `scripts/install.sh`. Set `TERN_INSTALL_DIR` to choose a directory and `TERN_VERSION` to pin a release tag or build from `main`.
+
+```sh
+TERN_INSTALL_DIR="$HOME/bin" TERN_VERSION=main scripts/install.sh
+```
+
+The installer leaves your shell configuration alone. It refuses to replace symlinks or another program named `tern`. It checks the candidate’s code signature and runs it with `--version` before moving it into place. To uninstall the default copy, remove `~/.local/bin/tern`.
+
 ## Finding your way around
 
 [`Sources/Tern`](../Sources/Tern) follows the app. `main.swift` reads the command line. `Tern.swift` arranges the panes and `Workspace.swift` owns their shared selection and refresh. `Project` holds the file tree, Git queries and file events. `Review` owns the reader, diff and find. `Editor` keeps the draft and handles saving. `Design` holds the terminal palette, shortcuts and dialogs.

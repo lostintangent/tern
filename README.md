@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/Tern-logo.png" width="240" alt="A fork-tailed tern with a terminal prompt on its violet wing and a little green plus and red minus on its breast"></p>
+<p align="center"><img src="docs/Tern-logo.png" width="240" alt="A fork-tailed tern with a small white plus and minus on its violet wing"></p>
 
 # Tern
 
@@ -15,22 +15,23 @@ You can explore a project, flip over to just the files that changed, and see the
 
 ## Take it for a spin
 
-If you’re on macOS 27 with Swift 6.4 and Git, you can try Tern on its own source code.
+On an Apple silicon Mac running macOS 27 or newer, you can install Tern with one command.
 
 ```sh
-git clone https://github.com/lostintangent/tern.git
-cd tern
-swift run -c release tern .
+curl -fsSL https://raw.githubusercontent.com/lostintangent/tern/main/scripts/install.sh | sh
 ```
 
-To keep it around, copy the executable to a directory on your `PATH`. If you already use a different tool called `tern`, give this one another name when you copy it.
+The [installer](scripts/install.sh) puts `tern` in `~/.local/bin`. Run it again to update. Until the first release it builds from `main`, so you’ll need Git and Swift 6.4 or newer. After that it downloads the latest release and checks the archive before installing.
+
+Open your project and try one of these.
 
 ```sh
-mkdir -p ~/.local/bin
-cp -i "$(swift build -c release --show-bin-path)/tern" ~/.local/bin/
+tern              # Browse the project
+tern --changes    # Jump straight to the review
+tern README.md    # Open a particular file
 ```
 
-Now run `tern` in any folder, `tern --changes` to go straight to the review, or `tern README.md` to open a file.
+If your shell can’t find `tern`, run `export PATH="$HOME/.local/bin:$PATH"` or use `~/.local/bin/tern` directly. If you already have another tool called `tern`, you can [choose a different folder](docs/development.md#installing-tern).
 
 ## A few things to try
 

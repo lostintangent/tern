@@ -35,6 +35,10 @@ jobs:
         run: |
           scripts/build.sh
           ditto -c -k --norsrc --noextattr --noacl .build/dist "$RUNNER_TEMP/build.zip"
+      - name: Test installation and safe replacement
+        run: |
+          scripts/package.sh
+          scripts/test-install.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'
         with:
