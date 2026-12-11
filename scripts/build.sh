@@ -1,9 +1,11 @@
 #!/bin/bash
-# Build the binary once. A release signs and packages this same executable.
+# CI can restore a complete build when all compiler inputs match.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-swift build -c release --product tern --force-resolved-versions
-bin=$(swift build -c release --show-bin-path)/tern
+if [[ ${1:-} != --skip-build ]]; then
+    swift build -c release --product tern --force-resolved-versions
+fi
+bin=.build/release/tern
 out=.build/dist
 mkdir -p "$out"
 dsymutil "$bin" -o "$out/tern.dSYM"

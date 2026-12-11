@@ -34,10 +34,12 @@ The test script locates Swift Testing’s macro plugin with the Command Line Too
 
 ## Building and releasing
 
-CI checks pull requests and pushes to `main` on an Apple silicon Mac with Xcode 27.2. It resolves the pinned revision, runs the tests, and builds and verifies the optimized binary. To make the same archives locally, run `scripts/build.sh` and then `scripts/package.sh`.
+CI runs tests and makes release archives in parallel on Apple silicon with Xcode 27.2. Pull requests and pushes to `main` skip CI for documentation and image changes alone. To make and check the archives locally, run `scripts/build.sh`, `scripts/package.sh` and `scripts/test-install.sh` in order.
 
-A manual run of **Release** tests and packages the selected revision and stops at the downloadable artifacts. To check the current branch from GitHub CLI, run `gh workflow run release.yml --ref main`.
+The jobs reuse SwiftPM checkouts, manifests and build products from `main`. An exact match on toolchain, architecture, package files, embedded installer and source trees skips compilation. Otherwise SwiftPM builds incrementally against the same pinned dependency. Tests and installer checks always run. Bump the cache version in `ci.yml` when changing compiler settings.
 
-The publish trigger is a pushed version tag. For a release, set the version in `Sources/Tern/main.swift`, push the tested commit, and create an annotated tag such as `v0.1.0` on that commit. The annotation becomes the release notes. A tag with a hyphen marks a prerelease. The workflow calls CI on the tagged commit, checks the binary’s version against the tag, and ships that build as `tern-macos.zip` with its SHA-256 checksum and a separate dSYM archive.
+For a release, set the version in `Sources/Tern/main.swift`, push the commit to `main`, then push an annotated tag such as `v0.1.0` on that commit. The annotation becomes the release notes. A tag with a hyphen marks a prerelease. **Release** waits for successful CI on that exact commit, checks the version against the tag and verifies the ZIP checksum. It publishes `tern-macos.zip`, its SHA-256 checksum and the dSYM archive. A manual run, such as `gh workflow run release.yml --ref main`, stops before publishing.
+
+CI retains its archives for 30 days. If CI was skipped or the artifact expired, run `gh workflow run ci.yml --ref v0.1.0` with the intended tag and retry the original Release run. Release never compiles Tern or takes artifacts from pull requests.
 
 By default the binary carries an ad hoc signature. For Apple signing, configure the repository secrets `MACOS_SIGNING_CERTIFICATE` (a base64-encoded Developer ID Application p12), `MACOS_SIGNING_PASSWORD`, and `NOTARY_APP_PASSWORD`, plus the repository variable `NOTARY_APPLE_ID`. The release runner imports the identity into a temporary keychain, signs with the hardened runtime, submits the archive for notarization, and verifies the ticket. Partial credentials fail packaging.

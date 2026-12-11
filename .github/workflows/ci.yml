@@ -3,46 +3,106 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore: &docs ["**.md", "**.png", "docs/**"]
   pull_request:
+    paths-ignore: *docs
   workflow_dispatch:
-  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: check-${{ github.ref }}-${{ github.workflow }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  # SwiftPM keys compiled manifests on the environment, including per-run Actions variables.
+  SWIFT_ENV: env -i HOME=/Users/runner PATH=/usr/bin:/bin:/usr/sbin:/sbin
+  CACHE_PATHS: |
+    .build
+    !.build/repositories
+    !.build/dist
+    !.build/archives
+    !.build/embedded-install.sh
+    ~/Library/Caches/org.swift.swiftpm/manifests
+
 jobs:
-  test:
-    name: Test and build for macOS
+  check:
+    name: ${{ matrix.build }}
     runs-on: xcode-27
     timeout-minutes: 20
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [Test, Release]
     steps:
+      # Read the toolchain from disk while checkout and cache restore run. Keep this
+      # throwaway package's manifest separate from the restored SwiftPM cache.
+      - name: Warm the toolchain
+        run: |
+          warm="$RUNNER_TEMP/warm"
+          mkdir -p "$warm/Sources/Warm"
+          echo 'public let warm = 1' > "$warm/Sources/Warm/Warm.swift"
+          cat > "$warm/Package.swift" <<'SWIFT'
+          // swift-tools-version: 6.4
+          import PackageDescription
+          let package = Package(name: "Warm", targets: [.target(name: "Warm")])
+          SWIFT
+          (cd "$warm" && swift build --manifest-cache local || true) >/dev/null 2>&1 &
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Resolve the pinned Starling revision
-        run: swift package resolve --force-resolved-versions
-      - name: Run Swift Testing and the terminal review
-        env:
-          LIBDISPATCH_COOPERATIVE_POOL_STRICT: "1"
-        run: scripts/test.sh --force-resolved-versions
-      - name: Build and check the release binary
+      - name: Identify build inputs
+        id: inputs
         run: |
-          scripts/build.sh
-          ditto -c -k --norsrc --noextattr --noacl .build/dist "$RUNNER_TEMP/build.zip"
+          xcode=$(plutil -extract ProductBuildVersion raw "$DEVELOPER_DIR/../version.plist")
+          echo "prefix=swift-v1-${{ matrix.build }}-$RUNNER_ARCH-$xcode-${{ hashFiles('Package.swift', 'Package.resolved', 'scripts/install.sh') }}-" >> "$GITHUB_OUTPUT"
+          # Git tree IDs include file names as well as contents. Tests don't affect the shipped binary.
+          inputs=$(git rev-parse HEAD:Sources)
+          if [[ "${{ matrix.build }}" == Test ]]; then inputs+="-$(git rev-parse HEAD:Tests)"; fi
+          echo "sources=$inputs" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: cache
+        with:
+          path: ${{ env.CACHE_PATHS }}
+          key: ${{ steps.inputs.outputs.prefix }}${{ steps.inputs.outputs.sources }}
+          restore-keys: ${{ steps.inputs.outputs.prefix }}
+
+      # The native driver starts faster on hosted Macs and compares file contents
+      # across checkouts. Use Swift Build, the default, for the production executable.
+      - name: Compile tests
+        if: matrix.build == 'Test' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          $SWIFT_ENV DEVELOPER_DIR="$DEVELOPER_DIR" swift build --build-tests --build-system native \
+            --force-resolved-versions --disable-index-store -Xswiftc -enable-incremental-file-hashing
+      - name: Run Swift Testing and the terminal review
+        if: matrix.build == 'Test'
+        run: |
+          $SWIFT_ENV DEVELOPER_DIR="$DEVELOPER_DIR" LIBDISPATCH_COOPERATIVE_POOL_STRICT=1 \
+            scripts/test.sh --build-system native --skip-build --force-resolved-versions
+
+      - name: Build and verify the production binary
+        if: matrix.build == 'Release'
+        run: |
+          $SWIFT_ENV DEVELOPER_DIR="$DEVELOPER_DIR" scripts/build.sh ${{ steps.cache.outputs.cache-hit == 'true' && '--skip-build' || '' }}
       - name: Test installation and safe replacement
+        if: matrix.build == 'Release'
         run: |
           scripts/package.sh
           scripts/test-install.sh
+          .build/dist/tern --version > .build/archives/version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name != 'pull_request'
+        if: matrix.build == 'Release' && github.event_name != 'pull_request'
         with:
           name: tern-build-${{ github.sha }}
-          path: ${{ runner.temp }}/build.zip
+          path: .build/archives/*
           if-no-files-found: error
-          retention-days: 7
+          compression-level: 0
+          retention-days: 30
+          overwrite: true
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: ${{ env.CACHE_PATHS }}
+          key: ${{ steps.cache.outputs.cache-primary-key }}
