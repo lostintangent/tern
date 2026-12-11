@@ -20,6 +20,11 @@ struct ReviewRow: View, @MainActor Equatable {
                 Text("▌").bold().foregroundStyle(review.theme.accent)
                 review.gutter.layoutPriority(1).onTapGesture { workspace.closeEditor() }
                 TextEditor(text: editor.binding, selection: Bindable(editor).selection)
+                    .lineStyle { line, number in
+                        if number == 0 && line.utf8.elementsEqual(review.line.text.utf8) { return review.text }
+                        let syntax = LineSyntax(editor.syntax, line: (review.line.new ?? 1) + number)
+                        return (syntax?.styled(String(line), theme: review.theme) ?? Text(line)).foregroundStyle(review.ink)
+                    }
                     .frame(maxWidth: .infinity, maxHeight: max(1, size.rows - 9), alignment: .leading)
                     // Invert just the selection, even over a Git addition.
                     .textSelectionColor(.default)

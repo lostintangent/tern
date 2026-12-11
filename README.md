@@ -39,6 +39,7 @@ If your shell can’t find `tern`, run `export PATH="$HOME/.local/bin:$PATH"` or
 
 - **See where the work went.** A collapsed folder rolls up its line counts. Expand it to see what changed inside, or hit `c` to tuck away everything that didn’t change. Press `i` to peek at Git-ignored files in gray.
 - **Read a change in context.** Press `n` and `p` to hop between changed files, `[` and `]` to jump between hunks, and `d` to see the whole file around the line you’re on. Looking for a particular phrase? Press `f`.
+- **Read Markdown as you write it.** Headings, links, tasks and inline code stand out in both tabs. Tern also highlights code in fenced blocks and files, including Swift, JavaScript, TypeScript and JSON.
 - **Make that last little edit.** Click a word in **Diff** or **File** and start typing. A purple rule marks your line. In a diff, you can change additions and surrounding text. Deleted lines stay read-only. Click a line number to select it, then press \`e\` to put the cursor there.
 - **Keep your place.** Click the tabs or press \`Ctrl-O\` while typing. Both tabs share your edits, selection and undo history. Even a change outside the original diff comes along. \`Ctrl-S\` saves the file and keeps your tab open. Press \`z\` while browsing to zoom the pane.
 - **Leave it open beside your agent.** Tern listens for file changes on your Mac. If someone else saves the file while you’re typing, Tern keeps your draft open and lets you copy it.

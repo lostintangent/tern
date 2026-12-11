@@ -9,6 +9,7 @@ let package = Package(
     targets: [
         .executableTarget(name: "Tern", dependencies: [
             .product(name: "Starling", package: "starling"),
+            .product(name: "StarlingSyntax", package: "starling"),
         ], linkerSettings: [.unsafeFlags([
             // Keep the verified release installer in the single executable that runs it.
             "-Xlinker", "-sectcreate", "-Xlinker", "__TEXT", "-Xlinker", "__install_sh",

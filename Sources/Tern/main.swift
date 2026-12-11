@@ -1,7 +1,7 @@
 import Foundation
 import Starling
 
-nonisolated let version = "0.1.2"
+nonisolated let version = "0.1.3"
 let usage = """
 Usage: tern [--changes] [--reduce-motion] [folder or file]
        tern update

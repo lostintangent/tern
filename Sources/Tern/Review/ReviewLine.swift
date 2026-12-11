@@ -7,9 +7,9 @@ struct ReviewLine: View, Equatable {
     let digits: Int
     let active: Bool
     let needle: String
-    let markdown: Bool
+    let syntax: LineSyntax?
 
-    private var ink: Color {
+    var ink: Color {
         switch line.kind {
         case .addition: theme.green
         case .deletion: theme.red
@@ -58,26 +58,41 @@ struct ReviewLine: View, Equatable {
             .frame(width: digits, alignment: .trailing)
     }
 
-    private var text: Text {
+    var text: Text {
         let value = line.text
-        if !needle.isEmpty, let range = value.range(of: needle, options: .caseInsensitive) {
-            let mark = Text(value[range]).bold().inverse()
-            return (Text(value[..<range.lowerBound]) + mark + Text(value[range.upperBound...])).foregroundStyle(ink)
-        }
-        if !line.emphasis.isEmpty {
-            let fill = line.kind == .addition ? theme.inserted : theme.removed
-            var text = Text(""), start = value.startIndex
-            for range in line.emphasis {
-                text += Text(value[start..<range.lowerBound])
-                text += Text(value[range]).background(fill).bold()
-                start = range.upperBound
+        guard !value.isEmpty else { return Text(" ") }
+        let match = needle.isEmpty ? nil : value.range(of: needle, options: .caseInsensitive)
+        let fill = line.kind == .addition ? theme.inserted : theme.removed
+        // Split only where Git or Find has marked the source. Syntax can then
+        // style the same characters without dropping either highlight.
+        func piece(_ part: Substring) -> Text {
+            if part.isEmpty { return Text("") }
+            if line.emphasis.isEmpty && match == nil { return Text(part) }
+            let range = part.startIndex..<part.endIndex
+            var result = Text(""), start = part.startIndex
+            func append(_ end: String.Index, changed: Bool) {
+                guard start < end else { return }
+                let slice = start..<end
+                var text = Text(value[slice])
+                if let match, match.overlaps(slice) {
+                    let found = match.clamped(to: slice)
+                    text = Text(value[start..<found.lowerBound]) + Text(value[found]).bold().inverse()
+                        + Text(value[found.upperBound..<end])
+                }
+                result += changed ? text.background(fill).bold() : text
+                start = end
             }
-            text += Text(value[start...])
-            return text.foregroundStyle(ink)
+            for word in line.emphasis where word.overlaps(range) {
+                let clipped = word.clamped(to: range)
+                append(clipped.lowerBound, changed: false)
+                append(clipped.upperBound, changed: true)
+            }
+            append(part.endIndex, changed: false)
+            return result
         }
-        if markdown && line.kind == .context && value.hasPrefix("#") {
-            return Text(value).bold().foregroundStyle(theme.folder)
+        if let syntax, line.kind != .note {
+            return syntax.styled(value, theme: theme, piece: piece).foregroundStyle(ink)
         }
-        return Text(value.isEmpty ? " " : value).foregroundStyle(ink)
+        return piece(value[...]).foregroundStyle(ink)
     }
 }

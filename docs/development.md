@@ -24,6 +24,8 @@ Diff and File share one Starling list and one draft. Clicking text puts an edito
 
 Tern keeps the original text, including tabs, even when it displays a line differently. Git’s deleted lines and hunk headers never enter the saved text. On save, Tern checks the original bytes, writes the reconstructed file and asks Git for a fresh diff.
 
+[StarlingSyntax](https://github.com/lostintangent/starling) supplies the tokens. Tern styles the source with the terminal palette, including words marked by Git and Find. The editor sees only the current row, so its `.lineStyle` closure uses the document state before that line. The two sides of a diff can have different fences or block comments. Tern reads the old side when it loads a patch and keeps the affected deletion states. While typing, an edit that changes line breaks or the next line’s state updates the syntax document.
+
 ## Running the tests
 
 ```sh

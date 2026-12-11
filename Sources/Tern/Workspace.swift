@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Starling
+import StarlingSyntax
 
 @MainActor @Observable
 final class Workspace {
@@ -40,7 +41,15 @@ final class Workspace {
     var entry: Entry? { selected.flatMap { project.entries[$0] } }
     var wantsDiff = true
     var showsDiff: Bool { wantsDiff && entry?.change != nil }
-    var preview: Preview?
+    private(set) var syntax: SyntaxDocument?
+    var preview: Preview? {
+        didSet {
+            guard let preview, let selected else { syntax = nil; return }
+            if oldValue?.document?.bytes != preview.document?.bytes || oldValue == nil {
+                syntax = SyntaxDocument(path: selected, text: preview.document?.text ?? "")
+            }
+        }
+    }
     var line: Int?
     var reviewScroll = ScrollPosition()
     var draft: Draft?

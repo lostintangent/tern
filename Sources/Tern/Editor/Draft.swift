@@ -1,10 +1,12 @@
 import Foundation
 import Observation
 import Starling
+import StarlingSyntax
 
 @MainActor @Observable
 final class Draft {
     let document: Document
+    let syntax: SyntaxDocument?
     private(set) var buffer: WorkingLines
     var text: String { buffer.text }
     var value: String { buffer.value }
@@ -25,6 +27,7 @@ final class Draft {
     init?(_ document: Document, lines: [Line], row: Int) {
         guard let buffer = WorkingLines(lines, document: document, row: row) else { return nil }
         self.document = document
+        syntax = SyntaxDocument(path: document.path, text: document.text)
         self.buffer = buffer
     }
 
@@ -42,7 +45,17 @@ final class Draft {
 
     private func replace(_ value: String) {
         checkpoint()
+        let previous = self.value
         buffer.value = value
+        guard let syntax else { return }
+        // Tokens come from the live row. Only rebuild the file's line states
+        // if this edit moves a line break or changes how the next line starts.
+        let index = buffer.displayedNumber(buffer.number) - 1
+        if previous.contains("\n") || value.contains("\n")
+            || syntax.language.tokens(in: value[...], after: syntax.state(before: index)).state
+                != syntax.state(before: index + 1) {
+            syntax.update(text)
+        }
     }
 
     func insert(_ value: String) {
@@ -58,6 +71,7 @@ final class Draft {
         guard let state = undo.popLast() else { return }
         redo.append(snapshot)
         buffer.restore(state.changes, at: state.line)
+        syntax?.update(text)
         selection = state.selection
     }
 
@@ -65,6 +79,7 @@ final class Draft {
         guard let state = redo.popLast() else { return }
         undo.append(snapshot)
         buffer.restore(state.changes, at: state.line)
+        syntax?.update(text)
         selection = state.selection
     }
 
@@ -117,6 +132,7 @@ final class Draft {
             if let position = next.join(key.code == .backspace ? -1 : 1) {
                 checkpoint()
                 buffer = next
+                syntax?.update(text)
                 selection = TextSelection(insertionPoint: position)
             }
             return .handled

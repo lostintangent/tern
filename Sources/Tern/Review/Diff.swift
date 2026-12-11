@@ -1,4 +1,5 @@
 import Foundation
+import StarlingSyntax
 
 struct Line: Identifiable, Equatable, Sendable {
     enum Kind { case header, context, addition, deletion, note }
@@ -123,6 +124,7 @@ struct Preview: Sendable {
         didSet { hunks = lines.compactMap { $0.kind == .header ? $0.id : nil } }
     }
     var message: String?
+    var deletedStates = [Int: LineState]()
     private(set) var hunks = [Int]()
     private var otherTab: [Line]?
     private var showingFile = false
@@ -162,6 +164,7 @@ extension Repository {
                 let patch = try git(["diff", "--relative", "--no-color", "--no-textconv", "--no-ext-diff",
                                      "--find-renames", "--unified=4", "HEAD", "--"] + paths, limit: 3 * 1024 * 1024)
                 preview.lines = Line.diff(patch.utf8String)
+                preview.indexDeletions(in: entry.id)
                 preview.message = change?.from.map { "Renamed from \($0.visible)" } ?? "No line changes"
             }
         } catch { preview.message = error.localizedDescription }

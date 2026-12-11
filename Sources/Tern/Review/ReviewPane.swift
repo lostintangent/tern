@@ -1,4 +1,5 @@
 import Starling
+import StarlingSyntax
 
 struct ReviewPane: View {
     let workspace: Workspace
@@ -86,10 +87,13 @@ struct ReviewPane: View {
                 let double = workspace.showsDiff && width >= 55
                 let selected = diff?.row ?? (workspace.focus.current == .review || workspace.find != nil ? workspace.line : nil)
                 let needle = workspace.find?.text ?? ""
-                let markdown = entry.name.lowercased().hasSuffix(".md")
+                let syntax = draft?.syntax ?? workspace.syntax
                 List(rows, selection: Bindable(workspace).line) { row in
-                    let review = ReviewLine(line: diff?.display(row) ?? row, theme: theme, double: double,
-                                            digits: digits, active: row.id == selected, needle: needle, markdown: markdown)
+                    let line = diff?.display(row) ?? row
+                    let deleted = line.old.flatMap { preview.deletedStates[$0] }
+                    let review = ReviewLine(line: line, theme: theme, double: double,
+                                            digits: digits, active: row.id == selected, needle: needle,
+                                            syntax: LineSyntax(syntax, line: line.new, deleted: deleted))
                     ReviewRow(workspace: workspace, review: review, width: width, editor: row.id == diff?.row ? draft : nil)
                 }
                 .scrollPosition(workspace.reviewScroll)
@@ -125,7 +129,7 @@ struct ReviewPane: View {
                 Text("Hunk \(current)/\(hunks.count)")
                 Button(" › ") { workspace.navigate { workspace.moveHunk(1) } }
             } else if let document = workspace.preview?.document {
-                if entry.name.lowercased().hasSuffix(".md") { Text("Markdown  ") }
+                if workspace.syntax?.language == .markdown { Text("Markdown  ") }
                 Text("\(document.lineCount) lines")
             } else { Text(" ") }
             Spacer()
