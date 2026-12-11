@@ -12,6 +12,7 @@ final class Draft {
     var selection: TextSelection?
     var cursor: Int { selection?.range.lowerBound ?? 0 }
     var failure: String?
+    var afterClosing: (() -> Void)?
     var dirty: Bool { inline?.dirty ?? !buffer.utf8.elementsEqual(document.text.utf8) }
     var line: Int {
         let start = inline.map { $0.displayedNumber($0.number) } ?? 1
@@ -83,12 +84,16 @@ final class Draft {
         }
     }
 
-    func placeCursor(atColumn column: Int) {
-        var width = 0, offset = 0
+    func placeCursor(atColumn column: Int, after prefix: Int = 0) {
+        var width = 0, offset = 0, remaining = prefix
         for character in value {
-            if character == "\n" { break }
-            width += character == "\t" ? 4 : ColumnWidth.of(character)
-            if width > column { break }
+            if remaining > 0 {
+                remaining -= character == "\t" ? 4 : 1
+            } else {
+                if character == "\n" { break }
+                width += character == "\t" ? 4 : ColumnWidth.of(character)
+                if width > column { break }
+            }
             offset += 1
         }
         selection = TextSelection(insertionPoint: offset)
@@ -147,6 +152,12 @@ extension Workspace {
     }
 
     func beginEditing(inline: Bool) {
+        if let draft {
+            if !inline { draft.editWholeFile() }
+            else if let line { draft.selectRow(line) }
+            focus.current = .editor
+            return
+        }
         guard let entry, !entry.folder else { return }
         guard let preview else { editWhenReady = inline; return }
         guard let document = preview.document, document.editable else {
@@ -161,22 +172,39 @@ extension Workspace {
                 return
             }
             let start = selected.new == nil ? preview.lines[line...].first(where: { $0.new != nil })?.id : line
-            if let start { diff = InlineDiff(preview.lines, document: document, row: start) }
+            if let start {
+                diff = InlineDiff(preview.lines, document: document, row: start)
+                guard diff != nil else {
+                    notice = "Diff differs from the file · press E to open the file"
+                    return
+                }
+            }
         }
         draft = Draft(document, line: currentLine ?? 1, inline: diff)
         focus.current = .editor
     }
 
+    /// A click outside the text can navigate immediately unless it would lose edits.
+    func navigate(_ action: @escaping () -> Void) {
+        guard let draft else { action(); return }
+        draft.afterClosing = action
+        closeEditor()
+    }
+
     func closeEditor() {
-        if draft?.dirty == true { present(.discard) }
-        else { leaveEditor() }
+        if draft?.dirty == true {
+            focus.current = .editor
+            present(.discard)
+        } else { leaveEditor() }
     }
 
     func leaveEditor() {
+        let next = draft?.afterClosing
         draft = nil
         dialog = nil
         focus.current = .review
         if needsRefresh { refresh += 1 }
+        next?()
     }
 
     func save() {
@@ -184,11 +212,11 @@ extension Workspace {
         do {
             if draft.dirty { try repository.save(draft.text, replacing: draft.document) }
             targetLine = draft.line
-            leaveEditor()
             wantsDiff = true
             preview = nil
             notice = "Saved \(draft.document.path.visible)"
             refresh += 1
+            leaveEditor()
         } catch {
             if dialog != nil { dismiss() }
             draft.failure = error.localizedDescription

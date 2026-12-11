@@ -1,6 +1,6 @@
 import Foundation
 
-struct Line: Identifiable, Sendable {
+struct Line: Identifiable, Equatable, Sendable {
     enum Kind { case header, context, addition, deletion, note }
     let id: Int
     let kind: Kind

@@ -20,7 +20,7 @@ The installer leaves your shell configuration alone. It refuses to replace symli
 
 A change to a project arrives through macOS file events. Git and file reads run away from the frame loop. The view requests a preview for a path, comparison mode and project generation so a slow response can’t land on a different selection. The editor holds its original bytes until save. An external change defers refresh until editing ends.
 
-Inline editing keys changes by the original working file’s line numbers. Each editable row keeps the text from the file, including tabs, even when the diff displays it differently. Git’s deleted lines and hunk headers never enter the saved text. On save, Tern checks the original bytes, writes the reconstructed file and asks Git for a fresh diff.
+Review and inline editing share one Starling list. Clicking text puts an editor in that row. The other rows keep their views while scrolling. Changes use the original working file’s line numbers and keep the text from the file, including tabs, even when the diff displays it differently. Git’s deleted lines and hunk headers never enter the saved text. On save, Tern checks the original bytes, writes the reconstructed file and asks Git for a fresh diff.
 
 ## Running the tests
 

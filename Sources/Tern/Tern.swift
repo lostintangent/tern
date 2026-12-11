@@ -35,17 +35,24 @@ struct Window: View {
         .onChange(of: focused) { if focused && workspace.draft == nil { workspace.refresh += 1 } }
         .onChange(of: workspace.focus.current) {
             if workspace.focus.current != .find { workspace.find = nil }
-            if workspace.focus.current == .files || workspace.focus.current == .search { workspace.fullScreen = false }
+            if let pane = workspace.focus.current, pane == .files || pane == .search {
+                workspace.navigate {
+                    workspace.fullScreen = false
+                    workspace.focus.current = pane
+                }
+            }
         }
     }
 
     @ViewBuilder private var content: some View {
-        if let draft = workspace.draft {
+        if let draft = workspace.draft, draft.inline == nil {
             Editor(workspace: workspace, draft: draft)
         } else {
             VStack {
                 panes
-                Shortcuts(workspace: workspace)
+                if let draft = workspace.draft {
+                    EditorFooter(workspace: workspace, draft: draft)
+                } else { Shortcuts(workspace: workspace) }
             }
         }
     }
@@ -54,7 +61,7 @@ struct Window: View {
         let width = size.columns
         let pane = workspace.dialog == nil ? workspace.focus.current : workspace.previousPane
         if width < 75 || workspace.fullScreen {
-            if pane == .review || pane == .find { ReviewPane(workspace: workspace, width: width) }
+            if pane == .review || pane == .find || pane == .editor { ReviewPane(workspace: workspace, width: width) }
             else { FileTree(workspace: workspace, width: width) }
         } else {
             let tree = workspace.treeColumns(in: width)

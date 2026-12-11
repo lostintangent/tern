@@ -39,7 +39,7 @@ If your shell can’t find `tern`, run `export PATH="$HOME/.local/bin:$PATH"` or
 
 - **See where the work went.** A collapsed folder rolls up its line counts. Expand it to see what changed inside, or hit `c` to tuck away everything that didn’t change. Press `i` to peek at Git-ignored files in gray.
 - **Read a change in context.** Press `n` and `p` to hop between changed files, `[` and `]` to jump between hunks, and `d` to see the whole file around the line you’re on. Looking for a particular phrase? Press `f`.
-- **Make that last little edit.** Double-click a line in the diff or press `e`. You can edit additions and context right there, with the old lines still in sight. Move between working lines with ↑ and ↓, or click another line. `Ctrl-S` saves all your edits and refreshes the diff.
+- **Make that last little edit.** Click a word in the diff and start typing. Additions and context are editable, with the old lines still in sight. Click a line number to select it for review, or press `e` to edit the selected line. `Ctrl-S` saves your edits and refreshes the diff.
 - **Need more room?** Press `E` to edit the whole file, or `Ctrl-O` to take your current edits with you into the full editor.
 - **Leave it open beside your agent.** Tern listens for file changes on your Mac. If someone else saves the file while you’re typing, Tern keeps your draft open and lets you copy it.
 - **Follow your hands.** Scroll either pane, drag the divider, right-click a file or a line, or click the shortcuts along the bottom. In a narrow split, the tree steps aside when you open a file. Press `Esc` to bring it back.

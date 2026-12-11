@@ -1,5 +1,3 @@
-import Starling
-
 /// A diff is a set of windows into the working file. Keep Git's rows stable while
 /// typing and splice edits back by source line, never by the displayed patch text.
 struct InlineDiff {
@@ -26,6 +24,9 @@ struct InlineDiff {
 
     var number: Int { rows[row].new! }
     var dirty: Bool { !edits.isEmpty || !joined.isEmpty }
+    var visibleRows: [Line] {
+        joined.isEmpty ? rows : rows.filter { !joined.contains($0.new ?? 0) }
+    }
     var value: String {
         get { contents(number) }
         set {
@@ -80,45 +81,5 @@ struct InlineDiff {
         edits.removeValue(forKey: last)
         joined.insert(last)
         return before.count
-    }
-}
-
-struct EditablePatch: View {
-    let workspace: Workspace
-    let draft: Draft
-    let diff: InlineDiff
-    let width: Int
-    @Environment(\.theme) private var theme
-    @Environment(\.size) private var size
-
-    var body: some View {
-        let digits = max(3, String(diff.source.count).count)
-        let double = width >= 55
-        let rows = diff.joined.isEmpty ? diff.rows : diff.rows.filter { !diff.joined.contains($0.new ?? 0) }
-        List(rows) { row in
-            let active = row.id == diff.row
-            let review = ReviewLine(line: diff.display(row), theme: theme, double: double, digits: digits,
-                                    active: active, needle: "", markdown: draft.document.path.hasSuffix(".md"))
-            if active {
-                HStack(alignment: .top) {
-                    Text("▌").bold().foregroundStyle(theme.accent)
-                    review.gutter.layoutPriority(1)
-                    TextEditor(text: draft.binding, selection: Bindable(draft).selection)
-                        .frame(maxWidth: .infinity, maxHeight: max(1, size.rows - 7), alignment: .leading)
-                        .onKeyPress(action: draft.inlineKey)
-                        .focused(workspace.focus, equals: .editor)
-                }
-                .padding(.trailing, 1).background(theme.selection)
-            } else if row.new != nil {
-                review.gesture(DragGesture().onEnded { click in
-                    let column = click.location.column - (size.columns - width) - review.gutterColumns
-                    draft.selectRow(row.id)
-                    draft.placeCursor(atColumn: column)
-                })
-            } else { review }
-        }
-        .scrollPosition(workspace.reviewScroll)
-        .onChange(of: diff.row) { workspace.reviewScroll.scrollTo(id: diff.row) }
-        .onChange(of: draft.selection) { workspace.reviewScroll.scrollTo(id: diff.row) }
     }
 }

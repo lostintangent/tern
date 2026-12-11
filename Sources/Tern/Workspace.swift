@@ -121,6 +121,7 @@ final class Workspace {
     }
 
     func dismiss() {
+        if dialog == .discard { draft?.afterClosing = nil }
         focus.current = previousPane
         dialog = nil
     }

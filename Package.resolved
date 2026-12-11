@@ -1,5 +1,5 @@
 {
-  "originHash" : "dc0fd40e2f2eedbaf4ac0ad538c6edcd2f2c76b7a2077e88126fb957f37e91c8",
+  "originHash" : "03803172d9cce6ed26b84a97029b33541ff7cb43fd92963ccbac23f62540be9e",
   "pins" : [
     {
       "identity" : "starling",
@@ -7,7 +7,7 @@
       "location" : "https://github.com/lostintangent/starling",
       "state" : {
         "branch" : "main",
-        "revision" : "09fb59c017a92fe6d8a60e999c76465d84bd0331"
+        "revision" : "8b84e85d5516d1ad3a67a6823503bc95c96a3fa4"
       }
     }
   ],

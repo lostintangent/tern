@@ -31,7 +31,7 @@ private final class TerminalTests {
     #expect(!changes.contains("unchanged"))
     try await term.press(Key("e"))
     let editing = try await term.wait(for: "Ln 3", timeout: .seconds(3))
-    #expect(editing.contains("EDIT DIFF"))
+    #expect(editing.contains("Diff") && editing.contains("Change 1/1"))
     #expect(editing.contains("Before") && editing.contains("After"))
     try await term.press(Key("e", .control), .enter)
     try await term.type("On disk")

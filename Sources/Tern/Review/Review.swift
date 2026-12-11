@@ -29,6 +29,7 @@ extension Workspace {
         let key = request
         guard let result = try? await background({ [repository] in repository.preview(entry, diff: key.diff) }) else { return }
         guard !Task.isCancelled, request == key else { return }
+        guard draft == nil else { needsRefresh = true; return }
         let target = targetLine ?? currentLine
         preview = result
         if let target, let match = result.lines.first(where: { ($0.new ?? 0) >= target }) {

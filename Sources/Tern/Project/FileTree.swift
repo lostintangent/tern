@@ -47,16 +47,16 @@ struct FileTree: View {
                 Text(" /").bold().foregroundStyle(theme.accent)
                 TextField("Filter paths", text: Bindable(workspace).query)
                     .focused(workspace.focus, equals: .search)
-                Button(" × ") { workspace.finishSearch(clear: true) }.foregroundStyle(theme.muted)
+                Button(" × ") { workspace.navigate { workspace.finishSearch(clear: true) } }.foregroundStyle(theme.muted)
             } else {
-                theme.tab("Files", selected: !workspace.changesOnly) { workspace.filter(false) }
+                theme.tab("Files", selected: !workspace.changesOnly) { workspace.navigate { workspace.filter(false) } }
                 if workspace.project.branch != nil {
                     theme.tab("Changes \(workspace.project.changed.count)", selected: workspace.changesOnly) {
-                        workspace.filter(true)
+                        workspace.navigate { workspace.filter(true) }
                     }
                 }
                 Spacer()
-                Button(width >= 32 ? "/ Filter " : "/ ") { workspace.focus.current = .search }
+                Button(width >= 32 ? "/ Filter " : "/ ") { workspace.navigate { workspace.focus.current = .search } }
                     .foregroundStyle(theme.muted, hovered: theme.accent)
             }
         }
@@ -67,11 +67,11 @@ struct FileTree: View {
     @ViewBuilder private var empty: some View {
         if workspace.scanning { ProgressView() }
         else if !workspace.query.isEmpty {
-            Button("Clear filter") { workspace.finishSearch(clear: true) }.foregroundStyle(theme.accent)
+            Button("Clear filter") { workspace.navigate { workspace.finishSearch(clear: true) } }.foregroundStyle(theme.accent)
         } else if workspace.changesOnly {
             VStack(spacing: 1) {
                 Text("✓ No changes").foregroundStyle(theme.green)
-                Button("Show all files") { workspace.filter(false) }
+                Button("Show all files") { workspace.navigate { workspace.filter(false) } }
             }
         } else {
             Text("Empty folder").foregroundStyle(theme.muted)
@@ -88,7 +88,7 @@ struct FileTree: View {
             if count > 0 { theme.stats(project.totals).bold() }
         }
         .lineLimit(1).padding(.horizontal, 2).frame(height: size.rows < 20 ? 1 : 3)
-        .onTapGesture { workspace.filter(!workspace.changesOnly) }
+        .onTapGesture { workspace.navigate { workspace.filter(!workspace.changesOnly) } }
     }
 }
 
@@ -100,7 +100,7 @@ private struct FileRow: View {
 
     var body: some View {
         let selected = row.id == workspace.selected
-        let active = selected && workspace.focus.current != .review
+        let active = selected && workspace.focus.current == .files
         let indent = min(row.depth * 2, max(0, width - 23))
         HStack {
             Text(active ? "▌" : " ").bold().foregroundStyle(theme.accent)
@@ -132,23 +132,25 @@ private struct FileRow: View {
         .lineLimit(1).padding(.trailing, 2)
         .frame(height: 1)
         .onTapGesture {
-            if selected && !row.folder { workspace.enter() }
-            else {
-                workspace.open(row)
-                if width < 75 && !row.folder && width == terminalWidth { workspace.enter() }
+            workspace.navigate {
+                if selected && !row.folder { workspace.enter() }
+                else {
+                    workspace.open(row)
+                    if width < 75 && !row.folder && width == terminalWidth { workspace.enter() }
+                }
             }
         }
         .background(selected ? (active ? theme.selection : theme.raised) : theme.panel)
         .contextMenu {
             if row.folder {
-                Button(workspace.isOpen(row) ? "Collapse" : "Expand") { workspace.open(row) }
+                Button(workspace.isOpen(row) ? "Collapse" : "Expand") { workspace.navigate { workspace.open(row) } }
             } else {
-                Button("View file") { workspace.open(row); workspace.showDiff(false); workspace.enter() }
+                Button("View file") { workspace.navigate { workspace.open(row); workspace.showDiff(false); workspace.enter() } }
                 if row.change != nil {
-                    Button("View diff") { workspace.open(row); workspace.showDiff(true); workspace.enter() }
+                    Button("View diff") { workspace.navigate { workspace.open(row); workspace.showDiff(true); workspace.enter() } }
                 }
                 if row.change?.kind != .deleted {
-                    Button("Edit") { workspace.open(row); workspace.edit() }.keyboardShortcut("e")
+                    Button("Edit") { workspace.navigate { workspace.open(row); workspace.edit() } }.keyboardShortcut("e")
                 }
             }
             Divider()
