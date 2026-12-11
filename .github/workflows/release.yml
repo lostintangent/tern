@@ -79,12 +79,20 @@ jobs:
           STARLING: ${{ needs.package.outputs.starling }}
         run: |
           shasum -a 256 -c tern-macos.zip.sha256
+          echo "macOS 27 on Apple silicon. $SIGNING" >> "$GITHUB_STEP_SUMMARY"
           annotation=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq 'select(.object.type == "tag") | .object.sha')
+          news=""
           if [[ -n "$annotation" ]]; then
-            gh api "repos/$GITHUB_REPOSITORY/git/tags/$annotation" --jq .message > notes.md
+            news=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$annotation" --jq .message)
+            # The tag subject is already the release title. Also accept notes that start with a heading.
+            if [[ "${news%%$'\n'*}" == "Tern ${TAG#v}" ]]; then
+              news=$(sed '1d' <<< "$news" | sed '/./,$!d')
+            fi
           fi
-          echo >> notes.md
-          echo "> macOS 27 on Apple silicon. $SIGNING Built with [Starling ${STARLING:0:7}](https://github.com/lostintangent/starling/commit/$STARLING)." >> notes.md
+          {
+            if [[ -n "$news" ]]; then printf '%s\n\n' "$news"; fi
+            echo "> Built with Starling at [${STARLING:0:7}](https://github.com/lostintangent/starling/commit/$STARLING)."
+          } > notes.md
           flags=()
           if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" tern-macos.zip tern-macos.zip.sha256 tern.dSYM.zip \

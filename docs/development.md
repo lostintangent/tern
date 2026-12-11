@@ -42,7 +42,11 @@ CI runs tests and makes release archives in parallel on Apple silicon with Xcode
 
 The jobs reuse SwiftPM checkouts, manifests and build products from `main`. An exact match on toolchain, architecture, package files, embedded installer and source trees skips compilation. Otherwise SwiftPM builds incrementally against the same pinned dependency. Tests and installer checks always run. Bump the cache version in `ci.yml` when changing compiler settings.
 
-For a release, set the version in `Sources/Tern/main.swift`, push the commit to `main`, then push an annotated tag such as `v0.1.0` on that commit. The annotation becomes the release notes. A tag with a hyphen marks a prerelease. **Release** waits for successful CI on that exact commit, checks the version against the tag and verifies the ZIP checksum. It publishes `tern-macos.zip`, its SHA-256 checksum and the dSYM archive. A manual run, such as `gh workflow run release.yml --ref main`, stops before publishing.
+For a release, set the version in `Sources/Tern/main.swift`, push the commit to `main`, then push an annotated tag such as `v0.1.0` on that commit. A tag with a hyphen marks a prerelease.
+
+Use `Tern 0.1.0` as the tag subject for that version. After a blank line, write short bullets under `## New Features` and `## Bugs/Polish`. Include only the sections that apply. Describe what people can do or what changed for them. Keep installation instructions in the README. Use `git tag -a --cleanup=whitespace` to preserve Markdown headings.
+
+**Release** uses the tag body as the GitHub release notes and adds a link to the Starling revision. The Actions summary records the signing status. The workflow waits for successful CI on that exact commit, checks the version against the tag and verifies the ZIP checksum. It publishes `tern-macos.zip`, its SHA-256 checksum and the dSYM archive. A manual run, such as `gh workflow run release.yml --ref main`, stops before publishing.
 
 CI retains its archives for 30 days. If CI was skipped or the artifact expired, run `gh workflow run ci.yml --ref v0.1.0` with the intended tag and retry the original Release run. Release never compiles Tern or takes artifacts from pull requests.
 
