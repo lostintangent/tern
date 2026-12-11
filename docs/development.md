@@ -1,0 +1,29 @@
+# Working on Tern
+
+Tern is a Swift 6.4 package for macOS 27. [Starling](https://github.com/lostintangent/starling) is its only package dependency. SwiftPM records the revision in `Package.resolved`.
+
+## Finding your way around
+
+[`Sources/Tern`](../Sources/Tern) follows the app. `main.swift` reads the command line. `Tern.swift` arranges the panes and `Workspace.swift` owns their shared selection and refresh. `Project` holds the file tree, Git queries and file events. `Review` owns the reader, diff and find. `Editor` keeps the draft and handles saving. `Design` holds the terminal palette, shortcuts and dialogs.
+
+A change to a project arrives through macOS file events. Git and file reads run away from the frame loop. The view requests a preview for a path, comparison mode and project generation so a slow response can’t land on a different selection. The editor holds its original bytes until save. An external change defers refresh until editing ends.
+
+## Running the tests
+
+```sh
+swift package resolve --force-resolved-versions
+scripts/test.sh
+swift run tern --changes .
+```
+
+The test script locates Swift Testing’s macro plugin with the Command Line Tools. With full Xcode, `swift test` works too. Swift Testing uses temporary repositories for Git and save behavior. StarlingTesting drives the views directly and runs the executable in a pseudo-terminal for the whole review, save and conflict flow.
+
+## Building and releasing
+
+CI checks pull requests and pushes to `main` on an Apple silicon Mac with Xcode 27.2. It resolves the pinned revision, runs the tests, and builds and verifies the optimized binary. To make the same archives locally, run `scripts/build.sh` and then `scripts/package.sh`.
+
+A manual run of **Release** tests and packages the selected revision and stops at the downloadable artifacts. To check the current branch from GitHub CLI, run `gh workflow run release.yml --ref main`.
+
+The publish trigger is a pushed version tag. For a release, set the version in `Sources/Tern/main.swift`, push the tested commit, and create an annotated tag such as `v0.1.0` on that commit. The annotation becomes the release notes. A tag with a hyphen marks a prerelease. The workflow calls CI on the tagged commit, checks the binary’s version against the tag, and ships that build as `tern-macos.zip` with its SHA-256 checksum and a separate dSYM archive.
+
+By default the binary carries an ad hoc signature. For Apple signing, configure the repository secrets `MACOS_SIGNING_CERTIFICATE` (a base64-encoded Developer ID Application p12), `MACOS_SIGNING_PASSWORD`, and `NOTARY_APP_PASSWORD`, plus the repository variable `NOTARY_APPLE_ID`. The release runner imports the identity into a temporary keychain, signs with the hardened runtime, submits the archive for notarization, and verifies the ticket. Partial credentials fail packaging.

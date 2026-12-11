@@ -1,0 +1,15 @@
+{
+  "originHash" : "dc0fd40e2f2eedbaf4ac0ad538c6edcd2f2c76b7a2077e88126fb957f37e91c8",
+  "pins" : [
+    {
+      "identity" : "starling",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/lostintangent/starling",
+      "state" : {
+        "branch" : "main",
+        "revision" : "09fb59c017a92fe6d8a60e999c76465d84bd0331"
+      }
+    }
+  ],
+  "version" : 3
+}
