@@ -57,8 +57,7 @@ struct Window: View {
             if pane == .review || pane == .find { ReviewPane(workspace: workspace, width: width) }
             else { FileTree(workspace: workspace, width: width) }
         } else {
-            let preferred = workspace.treeWidth ?? min(46, max(28, width * 31 / 100))
-            let tree = min(max(24, preferred), width - 42)
+            let tree = workspace.treeColumns(in: width)
             HStack(alignment: .top) {
                 FileTree(workspace: workspace, width: tree)
                 Divider().foregroundStyle(theme.rule, hovered: theme.accent)

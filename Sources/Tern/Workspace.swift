@@ -5,11 +5,13 @@ import Starling
 @MainActor @Observable
 final class Workspace {
     enum Pane { case files, review, search, find, editor, dialog }
-    enum Dialog { case shortcuts, discard }
+    enum Dialog { case shortcuts, discard, update }
 
     let repository: Repository
     let focus = Focus<Pane>(.files)
     var dialog: Dialog?
+    var update: Update.State?
+    var restartRequested = false
     var previousPane = Pane.files
     var treeWidth: Int?
     var fullScreen = false
@@ -31,7 +33,7 @@ final class Workspace {
             if selected != oldValue {
                 wantsDiff = true
                 resetPreview()
-                editWhenReady = false
+                editWhenReady = nil
             }
         }
     }
@@ -40,11 +42,17 @@ final class Workspace {
     var showsDiff: Bool { wantsDiff && entry?.change != nil }
     var preview: Preview?
     var line: Int?
+    @ObservationIgnored var lastClick: (path: String, row: Int, time: ContinuousClock.Instant)?
     var reviewScroll = ScrollPosition()
     var draft: Draft?
     var find: Find?
-    var editWhenReady = false
+    var editWhenReady: Bool?
     var targetLine: Int?
+    func treeColumns(in width: Int) -> Int {
+        guard width >= 75, !fullScreen else { return 0 }
+        let preferred = treeWidth ?? min(46, max(28, width * 31 / 100))
+        return min(max(24, preferred), width - 42)
+    }
     var currentLine: Int? {
         guard let line, let lines = preview?.lines, lines.indices.contains(line) else { return nil }
         return lines[line...].lazy.compactMap(\.new).first ?? lines[...line].reversed().lazy.compactMap(\.new).first

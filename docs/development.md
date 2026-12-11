@@ -12,11 +12,15 @@ TERN_INSTALL_DIR="$HOME/bin" TERN_VERSION=v0.1.0 scripts/install.sh
 
 The installer leaves your shell configuration alone. It refuses to replace symlinks or another program named `tern`. It checks the archive’s SHA-256 checksum, verifies the executable’s signature and runs it with `--version` before moving it into place. If the release is unavailable, the installer stops and leaves your current copy intact. To uninstall the default copy, remove `~/.local/bin/tern`.
 
+`tern update` and the in-app update action run the copy of the installer embedded in the executable. Both compare release versions before downloading anything beyond the redirect. They replace the running binary at its resolved path only for a newer version. A pinned `TERN_VERSION` can select a newer prerelease. To run the source tree for development, use `swift run tern .`.
+
 ## Finding your way around
 
 [`Sources/Tern`](../Sources/Tern) follows the app. `main.swift` reads the command line. `Tern.swift` arranges the panes and `Workspace.swift` owns their shared selection and refresh. `Project` holds the file tree, Git queries and file events. `Review` owns the reader, diff and find. `Editor` keeps the draft and handles saving. `Design` holds the terminal palette, shortcuts and dialogs.
 
 A change to a project arrives through macOS file events. Git and file reads run away from the frame loop. The view requests a preview for a path, comparison mode and project generation so a slow response can’t land on a different selection. The editor holds its original bytes until save. An external change defers refresh until editing ends.
+
+Inline editing keys changes by the original working file’s line numbers. Each editable row keeps the text from the file, including tabs, even when the diff displays it differently. Git’s deleted lines and hunk headers never enter the saved text. On save, Tern checks the original bytes, writes the reconstructed file and asks Git for a fresh diff.
 
 ## Running the tests
 

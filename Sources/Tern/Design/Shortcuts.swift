@@ -83,7 +83,9 @@ struct Dialog: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            if workspace.dialog == .discard {
+            if workspace.dialog == .update {
+                UpdateDialog(workspace: workspace)
+            } else if workspace.dialog == .discard {
                 Text("Save your changes?").bold().foregroundStyle(theme.gold)
                 Text(workspace.draft?.document.path.visible ?? "").lineLimit(1).truncationMode(.head)
                 HStack(spacing: 2) {
@@ -107,12 +109,12 @@ struct Dialog: View {
                     pair("n  p", "Next or previous changed file")
                     pair("[  ]", "Previous or next hunk")
                     pair("d", "Switch diff and file")
-                    pair("e", "Edit at the selected line")
+                    pair("e  E", "Edit here or edit whole file")
                     pair("⌃S  ⌃Z  ⌃Y", "Save, undo, redo in editor")
                     pair("y", "Copy path or selected line")
                     pair("z  r  q", "Zoom, refresh, quit")
                 }
-                Text("Right-click for actions · Drag the divider").foregroundStyle(theme.muted)
+                Hint("u", "Check for Updates…", workspace.checkForUpdates)
             }
         }
         .padding(.horizontal, 2).padding(.vertical, 1)

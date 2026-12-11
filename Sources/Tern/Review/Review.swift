@@ -39,7 +39,7 @@ extension Workspace {
         }
         targetLine = nil
         find?.update(self)
-        if editWhenReady { editWhenReady = false; edit() }
+        if let inline = editWhenReady { editWhenReady = nil; beginEditing(inline: inline) }
     }
 
     func moveHunk(_ step: Int) {

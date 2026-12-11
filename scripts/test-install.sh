@@ -10,7 +10,7 @@ export tag="v$(.build/dist/tern --version | cut -d ' ' -f 2)"
 export releases=https://github.com/lostintangent/tern/releases
 export requests="$work/requests"
 export redirect="$releases/tag/$tag"
-unset TERN_VERSION
+unset TERN_VERSION TERN_CURRENT
 mkdir "$archives"
 cp .build/archives/tern-macos.zip{,.sha256} "$archives/"
 cat > "$work/curl" <<'STUB'
@@ -56,6 +56,18 @@ printf '%s\n' "$releases/latest" "$zip" "$zip.sha256" | cmp - "$requests"
 TERN_VERSION="$tag" sh scripts/install.sh
 printf '%s\n' "$zip" "$zip.sha256" | cmp - "$requests"
 : > "$requests"
+# Run the embedded installer. An equal or older release should never fetch an archive.
+"$target" update | grep -F 'is up to date.'
+TERN_VERSION=0.0.0 "$target" update | grep -F 'is up to date.'
+printf '%s\n' "$releases/latest" | cmp - "$requests"
+: > "$requests"
+TERN_CURRENT=0.0.0 sh scripts/install.sh | grep -F "Updated Tern from 0.0.0 to ${tag#v}."
+printf '%s\n' "$releases/latest" "$zip" "$zip.sha256" | cmp - "$requests"
+: > "$requests"
+TERN_CURRENT=1.0.0-rc.10 TERN_VERSION=1.0.0-rc.2 sh scripts/install.sh | grep -F 'is up to date.'
+TERN_CURRENT=1.0.0 TERN_VERSION=1.0.0-beta sh scripts/install.sh | grep -F 'is up to date.'
+TERN_CURRENT=1.0.0 TERN_VERSION=1.bad expect_failure
+[[ ! -s "$requests" ]]
 redirect="$releases" expect_failure
 TERN_VERSION=main expect_failure
 printf '%s\n' "$releases/latest" | cmp - "$requests"

@@ -11,6 +11,16 @@ is_tern() {
     codesign --verify --strict -R='identifier "dev.tern.cli"' "$1" 2>/dev/null
 }
 
+# Compare numeric components, then prerelease identifiers. A stable release sorts last.
+newer() {
+    /usr/bin/jq -nr --arg next "$1" --arg current "$2" '
+        def version:
+            capture("^(?<core>[0-9]+\\.[0-9]+\\.[0-9]+)(-(?<pre>[a-zA-Z0-9.-]+))?(\\+.*)?$")
+            | [(.core | split(".") | map(tonumber)), (.pre == null),
+               ((.pre // "") | split(".") | map(if test("^[0-9]+$") then tonumber else . end))];
+        ($next | version) > ($current | version)'
+}
+
 install_tern() {
     [ "$(uname -s)" = Darwin ] && [ "$(/usr/sbin/sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] ||
         fail "Tern needs a Mac with Apple silicon."
@@ -20,6 +30,10 @@ install_tern() {
     releases=https://github.com/lostintangent/tern/releases
     folder=${TERN_INSTALL_DIR:-"$HOME/.local/bin"}
     target=$folder/tern
+    current=${TERN_CURRENT:-}
+    case "$target" in
+        */Cellar/*) fail "Use Homebrew to update this copy of Tern." ;;
+    esac
     if [ -e "$target" ] || [ -L "$target" ]; then
         [ -f "$target" ] && [ ! -L "$target" ] && is_tern "$target" ||
             fail "Something else is at $target. Set TERN_INSTALL_DIR to another folder."
@@ -40,6 +54,13 @@ install_tern() {
     case "$version" in
         ''|[!0-9]*|*[!0-9A-Za-z.+-]*) fail "Use a release version such as v0.1.0." ;;
     esac
+    if [ -n "$current" ]; then
+        case "$(newer "$version" "$current")" in
+            true) ;;
+            false) echo "Tern $current is up to date."; return ;;
+            *) fail "Couldn’t compare $current with $version." ;;
+        esac
+    fi
 
     mkdir -p "$folder" || fail "Choose a writable directory with TERN_INSTALL_DIR."
     work=$(mktemp -d "$folder/.tern-install.XXXXXXXX")
@@ -63,6 +84,11 @@ install_tern() {
     # The temporary directory and target share a filesystem, so replacement is atomic.
     mv -f "$binary" "$target" || fail "Couldn’t install at $target."
     installed=yes
+    if [ -n "$current" ]; then
+        echo "Updated Tern from $current to $version."
+        echo "$releases/tag/v$version"
+        return
+    fi
     echo "Installed $actual at $target."
     case ":$PATH:" in
         *":$folder:"*)

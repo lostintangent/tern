@@ -11,4 +11,6 @@ cp "$bin" "$out/tern"
 strip -Sx "$out/tern"
 codesign --force --sign - --identifier dev.tern.cli --options runtime "$out/tern"
 codesign --verify --strict "$out/tern"
+segedit "$out/tern" -extract __TEXT __install_sh .build/embedded-install.sh
+cmp scripts/install.sh .build/embedded-install.sh
 "$out/tern" --version

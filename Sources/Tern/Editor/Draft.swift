@@ -5,34 +5,46 @@ import Starling
 @MainActor @Observable
 final class Draft {
     let document: Document
-    var text: String
+    private var buffer: String
+    private(set) var inline: InlineDiff?
+    var text: String { inline?.text ?? buffer }
+    var value: String { inline?.value ?? buffer }
     var selection: TextSelection?
     var cursor: Int { selection?.range.lowerBound ?? 0 }
     var failure: String?
-    var dirty: Bool { text != document.text }
-    var line: Int { 1 + text.prefix(cursor).count(where: { $0 == "\n" }) }
-    private var undo = [(String, TextSelection?)]()
-    private var redo = [(String, TextSelection?)]()
+    var dirty: Bool { inline?.dirty ?? !buffer.utf8.elementsEqual(document.text.utf8) }
+    var line: Int {
+        let start = inline.map { $0.displayedNumber($0.number) } ?? 1
+        return start + value.prefix(cursor).count(where: { $0 == "\n" })
+    }
+    private typealias Snapshot = (String, TextSelection?, InlineDiff?)
+    private var undo = [Snapshot]()
+    private var redo = [Snapshot]()
 
-    init(_ document: Document, line: Int) {
+    init(_ document: Document, line: Int, inline: InlineDiff? = nil) {
         self.document = document
-        text = document.text
-        selection = TextSelection(insertionPoint: document.offset(of: line))
+        self.inline = inline
+        buffer = document.text
+        selection = TextSelection(insertionPoint: inline == nil ? document.offset(of: line) : 0)
     }
 
     var binding: Binding<String> {
-        Binding(get: { self.text }, set: { self.replace($0) })
+        Binding(get: { self.value }, set: { self.replace($0) })
+    }
+
+    private func checkpoint() {
+        undo.append((buffer, selection, inline))
+        if undo.count > 100 { undo.removeFirst() }
+        redo.removeAll()
     }
 
     private func replace(_ value: String) {
-        undo.append((text, selection))
-        if undo.count > 100 { undo.removeFirst() }
-        redo.removeAll()
-        text = value
+        checkpoint()
+        if inline != nil { inline?.value = value } else { buffer = value }
     }
 
     func insert(_ value: String) {
-        var next = text
+        var next = self.value
         let start = next.index(next.startIndex, offsetBy: cursor)
         let end = next.index(start, offsetBy: selection?.range.count ?? 0)
         next.replaceSubrange(start..<end, with: value)
@@ -42,14 +54,70 @@ final class Draft {
 
     func stepBack() {
         guard let state = undo.popLast() else { return }
-        redo.append((text, selection))
-        (text, selection) = state
+        redo.append((buffer, selection, inline))
+        (buffer, selection, inline) = state
     }
 
     func stepForward() {
         guard let state = redo.popLast() else { return }
-        undo.append((text, selection))
-        (text, selection) = state
+        undo.append((buffer, selection, inline))
+        (buffer, selection, inline) = state
+    }
+
+    func selectRow(_ id: Int, column: Int = 0) {
+        guard let diff = inline, diff.rows.indices.contains(id), let n = diff.rows[id].new,
+              !diff.joined.contains(n) else { return }
+        inline?.row = id
+        selection = TextSelection(insertionPoint: min(column, value.count))
+    }
+
+    func editWholeFile() {
+        guard let diff = inline else { return }
+        let base = diff.source.indices.prefix(diff.number - 1).reduce(0) { total, index in
+            total + (diff.joined.contains(index + 1) ? 0 : diff.contents(index + 1).count + 1)
+        }
+        buffer = diff.text
+        inline = nil
+        if let range = selection?.range {
+            selection = TextSelection(range: (base + range.lowerBound)..<(base + range.upperBound))
+        }
+    }
+
+    func placeCursor(atColumn column: Int) {
+        var width = 0, offset = 0
+        for character in value {
+            if character == "\n" { break }
+            width += character == "\t" ? 4 : ColumnWidth.of(character)
+            if width > column { break }
+            offset += 1
+        }
+        selection = TextSelection(insertionPoint: offset)
+    }
+
+    /// Let Starling handle typing, selection, and movement inside each editable row.
+    func inlineKey(_ key: Key) -> KeyPress.Result {
+        guard var diff = inline, selection?.isInsertion == true else { return .ignored }
+        let before = value.prefix(cursor), after = value.dropFirst(cursor)
+        switch key {
+        case .up where !before.contains("\n"), .down where !after.contains("\n"):
+            let step = key == .up ? -1 : 1
+            guard let next = diff.neighbor(step), let number = diff.rows[next].new else { return .ignored }
+            let target = diff.contents(number)
+            let column = before.reversed().prefix(while: { $0 != "\n" }).count
+            let first = step == 1 ? 0 : target.count - target.reversed().prefix(while: { $0 != "\n" }).count
+            selectRow(next, column: first + min(column, target.dropFirst(first).prefix(while: { $0 != "\n" }).count))
+        case .left where before.isEmpty, .right where after.isEmpty:
+            let step = key == .left ? -1 : 1
+            if let next = diff.neighbor(step) { selectRow(next, column: step < 0 ? .max : 0) }
+        case Key(.backspace) where before.isEmpty, Key(.delete) where after.isEmpty:
+            if let position = diff.join(key == Key(.backspace) ? -1 : 1) {
+                checkpoint()
+                inline = diff
+                selection = TextSelection(insertionPoint: position)
+            }
+        default: return .ignored
+        }
+        return .handled
     }
 }
 
@@ -75,13 +143,27 @@ extension Repository {
 
 extension Workspace {
     func edit() {
+        beginEditing(inline: showsDiff)
+    }
+
+    func beginEditing(inline: Bool) {
         guard let entry, !entry.folder else { return }
-        guard let preview else { editWhenReady = true; return }
+        guard let preview else { editWhenReady = inline; return }
         guard let document = preview.document, document.editable else {
             notice = "Read-only · edit UTF-8 text up to 256 KiB"
             return
         }
-        draft = Draft(document, line: currentLine ?? 1)
+        var diff: InlineDiff?
+        if inline, let line, preview.lines.indices.contains(line) {
+            let selected = preview.lines[line]
+            if selected.kind == .deletion || selected.kind == .note {
+                notice = "Read-only · choose a working line or press E for the file"
+                return
+            }
+            let start = selected.new == nil ? preview.lines[line...].first(where: { $0.new != nil })?.id : line
+            if let start { diff = InlineDiff(preview.lines, document: document, row: start) }
+        }
+        draft = Draft(document, line: currentLine ?? 1, inline: diff)
         focus.current = .editor
     }
 

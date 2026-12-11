@@ -21,7 +21,9 @@ On an Apple silicon Mac running macOS 27 or newer, you can install Tern with one
 curl -fsSL https://raw.githubusercontent.com/lostintangent/tern/main/scripts/install.sh | sh
 ```
 
-The [installer](scripts/install.sh) downloads the [latest Mac binary](https://github.com/lostintangent/tern/releases/latest), checks its SHA-256 checksum, signature and version, then puts `tern` in `~/.local/bin`. You don’t need Swift or Xcode to install it. Run the same command again to update.
+The [installer](scripts/install.sh) downloads the [latest Mac binary](https://github.com/lostintangent/tern/releases/latest), checks its SHA-256 checksum, signature and version, then puts `tern` in `~/.local/bin`. You don’t need Swift or Xcode to install it.
+
+To update, run `tern update` or press `u` in Tern. If there’s a newer release, Tern installs it and offers to restart. It only checks when you ask. If you installed 0.1.0, run the install command above once to get the updater.
 
 Open your project and try one of these.
 
@@ -37,7 +39,8 @@ If your shell can’t find `tern`, run `export PATH="$HOME/.local/bin:$PATH"` or
 
 - **See where the work went.** A collapsed folder rolls up its line counts. Expand it to see what changed inside, or hit `c` to tuck away everything that didn’t change. Press `i` to peek at Git-ignored files in gray.
 - **Read a change in context.** Press `n` and `p` to hop between changed files, `[` and `]` to jump between hunks, and `d` to see the whole file around the line you’re on. Looking for a particular phrase? Press `f`.
-- **Make that last little edit.** Click a line and press `e`. Starling’s text editor opens there, with selection, word movement, undo and redo. `Ctrl-S` saves and brings you back to the updated diff.
+- **Make that last little edit.** Double-click a line in the diff or press `e`. You can edit additions and context right there, with the old lines still in sight. Move between working lines with ↑ and ↓, or click another line. `Ctrl-S` saves all your edits and refreshes the diff.
+- **Need more room?** Press `E` to edit the whole file, or `Ctrl-O` to take your current edits with you into the full editor.
 - **Leave it open beside your agent.** Tern listens for file changes on your Mac. If someone else saves the file while you’re typing, Tern keeps your draft open and lets you copy it.
 - **Follow your hands.** Scroll either pane, drag the divider, right-click a file or a line, or click the shortcuts along the bottom. In a narrow split, the tree steps aside when you open a file. Press `Esc` to bring it back.
 
@@ -56,12 +59,14 @@ If your shell can’t find `tern`, run `export PATH="$HOME/.local/bin:$PATH"` or
 | [ ] | Previous or next diff hunk |
 | d | Switch between diff and file near the same line |
 | f | Find matching lines in the current view. Use ↑ ↓ to navigate and Enter to return to the line |
-| e | Edit from the selected line |
+| e, E | Edit here or edit the whole file |
+| Ctrl-O | Expand a diff draft into the full editor |
 | Ctrl-S, Ctrl-Z, Ctrl-Y | Save, undo, redo |
 | y | Copy the path in the tree or the selected line in the preview |
 | g G | First or last row |
 | z | Zoom the review pane |
 | r | Refresh now |
+| u | Check for updates and install a newer release |
 | ? | Show shortcuts |
 | q | Quit while browsing |
 

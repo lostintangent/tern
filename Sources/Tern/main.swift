@@ -1,13 +1,22 @@
 import Foundation
 import Starling
 
-let version = "0.1.0"
+nonisolated let version = "0.1.1"
 let usage = """
 Usage: tern [--changes] [--reduce-motion] [folder or file]
+       tern update
 
 Review the working tree against HEAD, or browse any folder.
 Press ? for shortcuts, e to edit, Ctrl-S to save, and q to quit.
 """
+
+if CommandLine.arguments.dropFirst().first == "update" {
+    guard CommandLine.arguments.count == 2 else { fail("Usage: tern update") }
+    do {
+        if case .failed = try Update.run(capture: false) { exit(1) }
+        exit(0)
+    } catch { fail(error.localizedDescription) }
+}
 
 var changesOnly = false, reduceMotion = false, literal = false
 var path: String?
@@ -36,9 +45,11 @@ let file = directory.boolValue ? nil : location.lastPathComponent
 guard isatty(STDIN_FILENO) != 0 && isatty(STDOUT_FILENO) != 0 else { fail("Open Tern in a terminal.") }
 
 do {
+    let workspace = Workspace(repository: repository, changesOnly: changesOnly, file: file)
     try await Tern.run(reduceMotion: reduceMotion) {
-        Tern(workspace: Workspace(repository: repository, changesOnly: changesOnly, file: file))
+        Tern(workspace: workspace)
     }
+    if workspace.restartRequested { try Update.restart() }
 } catch { fail(error.localizedDescription) }
 
 func fail(_ message: String) -> Never {

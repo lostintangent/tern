@@ -80,17 +80,33 @@ struct ReviewPane: View {
                 let double = workspace.showsDiff && width >= 55
                 let digits = max(3, numbers)
                 List(preview.lines, selection: Bindable(workspace).line) { line in
-                    ReviewLine(line: line, theme: theme, double: double, digits: digits,
+                    let review = ReviewLine(line: line, theme: theme, double: double, digits: digits,
                                active: (workspace.focus.current == .review || workspace.find != nil) && line.id == workspace.line,
                                needle: workspace.find?.text ?? "",
                                markdown: entry.name.lowercased().hasSuffix(".md"))
-                        .onTapGesture { workspace.line = line.id }
+                    review.gesture(DragGesture().onEnded { click in
+                            workspace.line = line.id
+                            if let last = workspace.lastClick, last.path == entry.id, last.row == line.id,
+                               last.time.duration(to: .now) < .milliseconds(450), line.new != nil {
+                                workspace.lastClick = nil
+                                workspace.edit()
+                                if let draft = workspace.draft, draft.inline != nil {
+                                    draft.placeCursor(atColumn: click.location.column - (size.columns - width) - review.gutterColumns)
+                                }
+                            } else { workspace.lastClick = (entry.id, line.id, .now) }
+                        })
                         .contextMenu {
                             if preview.document?.editable == true, let number = line.new {
                                 Button("Edit at line \(number)") {
                                     workspace.line = line.id
                                     workspace.edit()
                                 }.keyboardShortcut("e")
+                                if workspace.showsDiff {
+                                    Button("Edit whole file") {
+                                        workspace.line = line.id
+                                        workspace.beginEditing(inline: false)
+                                    }.keyboardShortcut("E")
+                                }
                             }
                             Button("Copy line") { workspace.copy(line.text) }.keyboardShortcut("y")
                         }
@@ -159,7 +175,7 @@ struct ReviewPane: View {
     }
 }
 
-private struct ReviewLine: View {
+struct ReviewLine: View {
     let line: Line
     let theme: Theme
     let double: Bool
@@ -201,7 +217,9 @@ private struct ReviewLine: View {
         .padding(.trailing, 1).background(fill)
     }
 
-    private var gutter: some View {
+    var gutterColumns: Int { 3 + (digits + 1) * (double ? 2 : 1) }
+
+    var gutter: some View {
         let sign = line.kind == .addition ? "+" : line.kind == .deletion ? "−" : " "
         return HStack(spacing: 1) {
             if double { number(line.old) }
