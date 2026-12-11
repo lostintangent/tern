@@ -18,9 +18,11 @@ The installer leaves your shell configuration alone. It refuses to replace symli
 
 [`Sources/Tern`](../Sources/Tern) follows the app. `main.swift` reads the command line. `Tern.swift` arranges the panes and `Workspace.swift` owns their shared selection and refresh. `Project` holds the file tree, Git queries and file events. `Review` owns the reader, diff and find. `Editor` keeps the draft and handles saving. `Design` holds the terminal palette, shortcuts and dialogs.
 
-A change to a project arrives through macOS file events. Git and file reads run away from the frame loop. The view requests a preview for a path, comparison mode and project generation so a slow response can’t land on a different selection. The editor holds its original bytes until save. An external change defers refresh until editing ends.
+A change to a project arrives through macOS file events. Git and file reads run away from the frame loop. The view requests a preview for a path and project generation so a slow response can’t land on a different selection. The editor holds its original bytes until save. An external change defers refresh until editing ends.
 
-Review and inline editing share one Starling list. Clicking text puts an editor in that row. The other rows keep their views while scrolling. Changes use the original working file’s line numbers and keep the text from the file, including tabs, even when the diff displays it differently. Git’s deleted lines and hunk headers never enter the saved text. On save, Tern checks the original bytes, writes the reconstructed file and asks Git for a fresh diff.
+Diff and File share one Starling list and one draft. Clicking text puts an editor in that row. The other rows keep their views while scrolling. Switching tabs reuses the same Git patch and working file. The draft tracks edits, joined lines and undo history by source line, so a row can move between tabs without losing the selection. A File edit between hunks gets a temporary row in Diff until you save.
+
+Tern keeps the original text, including tabs, even when it displays a line differently. Git’s deleted lines and hunk headers never enter the saved text. On save, Tern checks the original bytes, writes the reconstructed file and asks Git for a fresh diff.
 
 ## Running the tests
 

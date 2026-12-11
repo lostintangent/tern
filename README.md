@@ -39,8 +39,8 @@ If your shell can’t find `tern`, run `export PATH="$HOME/.local/bin:$PATH"` or
 
 - **See where the work went.** A collapsed folder rolls up its line counts. Expand it to see what changed inside, or hit `c` to tuck away everything that didn’t change. Press `i` to peek at Git-ignored files in gray.
 - **Read a change in context.** Press `n` and `p` to hop between changed files, `[` and `]` to jump between hunks, and `d` to see the whole file around the line you’re on. Looking for a particular phrase? Press `f`.
-- **Make that last little edit.** Click a word in the diff and start typing. Additions and context are editable, with the old lines still in sight. Click a line number to select it for review, or press `e` to edit the selected line. `Ctrl-S` saves your edits and refreshes the diff.
-- **Need more room?** Press `E` to edit the whole file, or `Ctrl-O` to take your current edits with you into the full editor.
+- **Make that last little edit.** Click a word in **Diff** or **File** and start typing. A purple rule marks your line. In a diff, you can change additions and surrounding text. Deleted lines stay read-only. Click a line number to select it, then press \`e\` to put the cursor there.
+- **Keep your place.** Click the tabs or press \`Ctrl-O\` while typing. Both tabs share your edits, selection and undo history. Even a change outside the original diff comes along. \`Ctrl-S\` saves the file and keeps your tab open. Press \`z\` while browsing to zoom the pane.
 - **Leave it open beside your agent.** Tern listens for file changes on your Mac. If someone else saves the file while you’re typing, Tern keeps your draft open and lets you copy it.
 - **Follow your hands.** Scroll either pane, drag the divider, right-click a file or a line, or click the shortcuts along the bottom. In a narrow split, the tree steps aside when you open a file. Press `Esc` to bring it back.
 
@@ -59,10 +59,10 @@ If your shell can’t find `tern`, run `export PATH="$HOME/.local/bin:$PATH"` or
 | [ ] | Previous or next diff hunk |
 | d | Switch between diff and file near the same line |
 | f | Find matching lines in the current view. Use ↑ ↓ to navigate and Enter to return to the line |
-| e, E | Edit here or edit the whole file |
-| Ctrl-O | Expand a diff draft into the full editor |
+| e, E | Put the cursor here or in File |
+| Ctrl-O | Switch between Diff and File while typing |
 | Ctrl-S, Ctrl-Z, Ctrl-Y | Save, undo, redo |
-| y | Copy the path in the tree or the selected line in the preview |
+| y | Copy the path in the tree or the selected line in Diff or File |
 | g G | First or last row |
 | z | Zoom the review pane |
 | r | Refresh now |

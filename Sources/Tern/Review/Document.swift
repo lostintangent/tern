@@ -22,16 +22,6 @@ struct Document: Sendable {
         editable = bytes.count <= 256 * 1024 && roundTrips && !text.contains("\r")
             && !text.unicodeScalars.contains { $0.value < 32 && $0 != "\t" && $0 != "\n" }
     }
-
-    func offset(of line: Int) -> Int {
-        guard line > 1 else { return 0 }
-        var number = 1
-        for (offset, character) in text.enumerated() where character == "\n" {
-            number += 1
-            if number == line { return offset + 1 }
-        }
-        return text.count
-    }
 }
 
 extension Repository {

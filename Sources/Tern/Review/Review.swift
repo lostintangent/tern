@@ -2,11 +2,23 @@ import Starling
 
 extension Workspace {
     func showDiff(_ diff: Bool) {
-        guard entry?.change != nil, showsDiff != diff else { return }
+        guard let change = entry?.change, change.kind != .deleted, showsDiff != diff else { return }
         let anchor = currentLine
+        guard var view = preview else { wantsDiff = diff; return }
+        view.showDiff(diff)
+        if let draft {
+            guard draft.show(view.lines, diff: diff) else {
+                notice = "Diff differs from the file · save or finish typing first"
+                return
+            }
+            line = draft.buffer.row
+        } else {
+            line = view.lines.first { ($0.new ?? 0) >= (anchor ?? 1) }?.id
+                ?? view.lines.last(where: { $0.new != nil })?.id ?? view.lines.first?.id
+        }
         wantsDiff = diff
-        resetPreview()
-        targetLine = anchor
+        preview = view
+        if let line { reviewScroll.scrollTo(id: line) }
     }
 
     func resetPreview() {
@@ -20,16 +32,16 @@ extension Workspace {
     struct Request: Equatable {
         let generation: Int
         let id: String?
-        let diff: Bool
     }
-    var request: Request { Request(generation: generation, id: selected, diff: showsDiff) }
+    var request: Request { Request(generation: generation, id: selected) }
 
     func load() async {
         guard let entry, !entry.folder else { return }
         let key = request
-        guard let result = try? await background({ [repository] in repository.preview(entry, diff: key.diff) }) else { return }
+        guard var result = try? await background({ [repository] in repository.preview(entry) }) else { return }
         guard !Task.isCancelled, request == key else { return }
         guard draft == nil else { needsRefresh = true; return }
+        if entry.change != nil && !showsDiff { result.showDiff(false) }
         let target = targetLine ?? currentLine
         preview = result
         if let target, let match = result.lines.first(where: { ($0.new ?? 0) >= target }) {
@@ -40,7 +52,7 @@ extension Workspace {
         }
         targetLine = nil
         find?.update(self)
-        if let inline = editWhenReady { editWhenReady = nil; beginEditing(inline: inline) }
+        if editWhenReady { editWhenReady = false; edit() }
     }
 
     func moveHunk(_ step: Int) {

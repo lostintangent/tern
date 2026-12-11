@@ -150,7 +150,7 @@ private struct FileRow: View {
                     Button("View diff") { workspace.navigate { workspace.open(row); workspace.showDiff(true); workspace.enter() } }
                 }
                 if row.change?.kind != .deleted {
-                    Button("Edit") { workspace.navigate { workspace.open(row); workspace.edit() } }.keyboardShortcut("e")
+                    Button("Type here") { workspace.navigate { workspace.open(row); workspace.edit() } }.keyboardShortcut("e")
                 }
             }
             Divider()

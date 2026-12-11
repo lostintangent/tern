@@ -64,13 +64,15 @@ private func repoChange(terminal: PseudoTerminal, repo: Repository) async throws
 @MainActor @Test func selectionAndScrollingInTheEditor() throws {
     let workspace = Workspace(repository: Repository(root: .currentDirectory()))
     let text = (1...40).map { "Line \($0)" }.joined(separator: "\n")
-    let draft = try Draft(Document(Data(text.utf8), path: "notes.md"), line: 1)
-    workspace.draft = draft
-    workspace.focus.current = .editor
-    let host = TestHost(size: Size(columns: 80, rows: 16)) {
-        Editor(workspace: workspace, draft: draft)
-            .onKeyPress { workspace.press($0, quit: {}) }
+    let doc = try Document(Data(text.utf8), path: "notes.md")
+    workspace.install(Project(branch: "main", paths: [doc.path]))
+    workspace.preview = Preview(document: doc, lines: Line.source(text))
+    workspace.line = 0
+    let host = TestHost(size: Size(columns: 104, rows: 18), reduceMotion: true) {
+        Window(workspace: workspace)
     }
+    host.click(at: try #require(host.point(of: "Line 1")))
+    let draft = try #require(workspace.draft)
     let point = try #require(host.point(of: "Line 1"))
     host.scroll(.down, at: point)
     #expect(host.point(of: "Line 4")?.row == point.row)

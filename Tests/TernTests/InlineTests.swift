@@ -8,15 +8,14 @@ import Testing
     let original = "one\r\ntwo\r\nleave this alone\r\n\t四\r\n"
     let doc = try Document(Data(original.utf8), path: "page.md")
     let lines = Line.diff("@@ -1,2 +1,2 @@\n one\n-old\n+two\n@@ -4 +4 @@\n-before\n+\t四\n")
-    let diff = try #require(InlineDiff(lines, document: doc, row: 3))
-    let draft = Draft(doc, line: 2, inline: diff)
+    let draft = try #require(Draft(doc, lines: lines, row: 3))
     draft.placeCursor(atColumn: 3)
     draft.insert("!\nextra")
     #expect(draft.line == 3)
-    _ = draft.inlineKey(.down)
+    _ = draft.rowKey(.down)
     #expect(draft.line == 5)
     draft.placeCursor(atColumn: 0)
-    _ = draft.inlineKey(Key(.backspace))
+    _ = draft.rowKey(Key(.backspace))
     #expect(draft.text == "one\ntwo!\nextra\nleave this alone\n\t四\n")
     draft.placeCursor(atColumn: 4)
     draft.insert("第")
@@ -25,9 +24,11 @@ import Testing
     draft.stepBack()
     #expect(!draft.text.contains("第"))
     draft.stepForward()
-    draft.editWholeFile()
-    #expect(draft.inline == nil && draft.text == result)
-    #expect(draft.line == 5 && draft.text.dropFirst(draft.cursor).first == "四")
+    #expect(draft.show(Line.source(doc.text), diff: false))
+    #expect(draft.text == result && draft.buffer.row == 3)
+    #expect(draft.line == 5 && draft.value.dropFirst(draft.cursor).first == "四")
+    #expect(draft.show(lines, diff: true))
+    #expect(draft.line == 5 && draft.value.dropFirst(draft.cursor).first == "四")
     try inFolder { repo in
         try repo.write(doc.path, original)
         try repo.save(draft.text, replacing: doc)
@@ -64,12 +65,13 @@ import Testing
     host.resize(to: Size(columns: 46, rows: 16))
     #expect(host.screen.contains("A fast walk"))
     host.press(Key("o", .control))
-    #expect(draft.inline == nil)
+    #expect(!workspace.showsDiff && workspace.draft === draft)
+    #expect(host.screen.contains("A fast walk") && !host.screen.contains("slow walk"))
     host.press(.escape)
     host.press(Key("d"))
     #expect(workspace.draft == nil)
     host.press(Key("E"))
-    #expect(workspace.draft != nil && workspace.draft?.inline == nil)
+    #expect(workspace.draft != nil && !workspace.showsDiff)
 }
 
 @MainActor @Test func scrollAndTypeWithoutLeavingTheDiff() throws {
@@ -140,4 +142,118 @@ import Testing
     #expect(host.point(of: "river") == point)
     host.type("blue ")
     #expect(workspace.draft?.text.contains("cross the blue river") == true)
+}
+
+@MainActor @Test func bothTabsShareChangesAndKeepTheTree() throws {
+    try inFolder { repo in
+        let path = "guide.md", original = "before\none\ntwo\nthree\nafter\n"
+        try repo.write(path, original)
+        let workspace = Workspace(repository: repo)
+        let change = Change(kind: .modified, counts: Counts(added: 1, removed: 1))
+        workspace.install(Project(branch: "main", paths: [path, "other.txt"], changes: [path: change]))
+        let diff = Line.diff("@@ -4 +4 @@\n-old\n+three\n")
+        workspace.preview = Preview(document: try repo.document(path), lines: diff)
+        workspace.line = 2
+        let host = TestHost(size: Size(columns: 114, rows: 20), reduceMotion: true) { Window(workspace: workspace) }
+        host.click(at: try #require(host.point(of: "three")))
+        host.paste("new ")
+        host.click(at: try #require(host.point(of: "File ")))
+        let draft = try #require(workspace.draft)
+        #expect(!workspace.showsDiff && !workspace.fullScreen && workspace.dialog == nil)
+        #expect(host.screen.contains("other.txt") && host.screen.contains("new three"))
+        #expect(!host.screen.contains("old") && !host.screen.contains(" EDIT "))
+        host.press(Key("z", .control))
+        #expect(!draft.dirty && !workspace.showsDiff)
+        host.press(Key("y", .control))
+        host.click(at: try #require(host.point(of: "before")))
+        host.paste("first ")
+        host.click(at: try #require(host.point(of: "Diff ")))
+        #expect(workspace.showsDiff && workspace.dialog == nil && draft.line == 1)
+        #expect(host.screen.contains("first before") && host.screen.contains("new three"))
+        host.press(Key("z", .control))
+        #expect(draft.line == 1 && workspace.showsDiff && !host.screen.contains("first before"))
+        host.press(Key("y", .control))
+        host.press(Key("o", .control))
+        #expect(try repo.document(path).text == original)
+        host.press(Key("s", .control))
+        #expect(try repo.document(path).text == "first before\none\ntwo\nnew three\nafter\n")
+        #expect(!workspace.wantsDiff && workspace.draft == nil && workspace.targetLine == 1)
+    }
+}
+
+@MainActor @Test func selectionSpansFileLinesButNeverSkipsHiddenText() throws {
+    let path = "guide.md", original = "One\nTwo\nThree\nFour"
+    let workspace = Workspace(repository: Repository(root: .currentDirectory()))
+    workspace.install(Project(paths: [path]))
+    let doc = try Document(Data(original.utf8), path: path)
+    workspace.preview = Preview(document: doc, lines: Line.source(original))
+    workspace.line = 0
+    let host = TestHost(size: Size(columns: 90, rows: 18)) { Window(workspace: workspace) }
+    host.click(at: try #require(host.point(of: "Two")))
+    let draft = try #require(workspace.draft)
+    host.press(Key(.down, .shift))
+    host.press(Key(.down, .shift))
+    #expect(draft.selection?.range == 0..<10)
+    #expect(!draft.dirty && draft.text == original)
+    host.paste("Last ")
+    #expect(draft.text == "One\nLast Four")
+    host.press(Key("z", .control))
+    #expect(!draft.dirty && draft.text == original && draft.selection?.range == 0..<10)
+    host.click(at: try #require(host.point(of: "One")))
+    host.press(.down)
+    host.press(Key(.up, .shift))
+    #expect(draft.selection?.range == 0..<4)
+    host.press(Key(.backspace))
+    #expect(draft.text == "Two\nThree\nFour")
+
+    let lines = Line.diff("@@ -1 +1 @@\n-old\n+One\n@@ -4 +4 @@\n-end\n+Four\n")
+    let separate = try #require(Draft(doc, lines: lines, row: 2))
+    _ = separate.rowKey(Key(.down, .shift))
+    #expect(separate.selection?.isInsertion == true && separate.text == original)
+}
+
+@MainActor @Test func caretRuleLeavesGitAndTextSelectionVisible() throws {
+    let path = "note.txt", original = "Before\nAfter\n"
+    let workspace = Workspace(repository: Repository(root: .currentDirectory()))
+    let change = Change(kind: .added, counts: Counts(added: 2))
+    workspace.install(Project(branch: "main", paths: [path], changes: [path: change]))
+    let doc = try Document(Data(original.utf8), path: path)
+    workspace.preview = Preview(document: doc, lines: Line.source(original, added: true))
+    workspace.line = 0
+    workspace.focus.current = .review
+    let host = TestHost(size: Size(columns: 108, rows: 22)) { Window(workspace: workspace) }
+    for diff in [true, false] {
+        if !diff { host.press(Key("o", .control)) }
+        let point = try #require(host.point(of: "Before"))
+        let next = try #require(host.point(of: "After"))
+        let rest = Point(column: point.column + 1, row: point.row)
+        let background = host.terminal.style(at: next).background
+        #expect(host.terminal.style(at: point).background == background)
+        if diff {
+            host.click(at: point)
+            host.press(Key(.right, .shift))
+        }
+        #expect(host.terminal.style(at: point).attributes.contains(.inverse))
+        #expect(!host.terminal.style(at: rest).attributes.contains(.inverse))
+        #expect(host.terminal.style(at: rest).background == background)
+        #expect(host.point(of: "▌")?.row == point.row)
+    }
+}
+
+@MainActor @Test func typeInAnEmptyFileAndAtTheFinalLineBreak() throws {
+    for original in ["", "First\n"] {
+        let file = "guide.md"
+        let doc = try Document(Data(original.utf8), path: file)
+        let workspace = Workspace(repository: Repository(root: .currentDirectory()))
+        workspace.install(Project(paths: [file]))
+        workspace.preview = Preview(document: doc, lines: Line.source(original))
+        workspace.line = 0
+        let host = TestHost(size: Size(columns: 90, rows: 18)) { Window(workspace: workspace) }
+        host.press(Key("e"))
+        host.press(Key(.end, .control))
+        host.type("Last")
+        #expect(workspace.draft?.text == original + "Last")
+        host.press(Key(.home, .control))
+        #expect(workspace.draft?.line == 1 && workspace.draft?.cursor == 0)
+    }
 }

@@ -33,7 +33,7 @@ final class Workspace {
             if selected != oldValue {
                 wantsDiff = true
                 resetPreview()
-                editWhenReady = nil
+                editWhenReady = false
             }
         }
     }
@@ -42,11 +42,10 @@ final class Workspace {
     var showsDiff: Bool { wantsDiff && entry?.change != nil }
     var preview: Preview?
     var line: Int?
-    @ObservationIgnored var lastClick: (path: String, row: Int, time: ContinuousClock.Instant)?
     var reviewScroll = ScrollPosition()
     var draft: Draft?
     var find: Find?
-    var editWhenReady: Bool?
+    var editWhenReady = false
     var targetLine: Int?
     func treeColumns(in width: Int) -> Int {
         guard width >= 75, !fullScreen else { return 0 }
@@ -54,7 +53,7 @@ final class Workspace {
         return min(max(24, preferred), width - 42)
     }
     var currentLine: Int? {
-        guard let line, let lines = preview?.lines, lines.indices.contains(line) else { return nil }
+        guard let line, let lines = draft?.buffer.rows ?? preview?.lines, lines.indices.contains(line) else { return nil }
         return lines[line...].lazy.compactMap(\.new).first ?? lines[...line].reversed().lazy.compactMap(\.new).first
     }
 

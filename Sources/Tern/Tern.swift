@@ -44,16 +44,12 @@ struct Window: View {
         }
     }
 
-    @ViewBuilder private var content: some View {
-        if let draft = workspace.draft, draft.inline == nil {
-            Editor(workspace: workspace, draft: draft)
-        } else {
-            VStack {
-                panes
-                if let draft = workspace.draft {
-                    EditorFooter(workspace: workspace, draft: draft)
-                } else { Shortcuts(workspace: workspace) }
-            }
+    private var content: some View {
+        VStack {
+            panes
+            if let draft = workspace.draft {
+                EditorFooter(workspace: workspace, draft: draft)
+            } else { Shortcuts(workspace: workspace) }
         }
     }
 

@@ -27,7 +27,7 @@ extension Workspace {
             case Key("s", .control), Key("s", .super): save()
             case Key("z", .control), Key("z", .super): draft.stepBack()
             case Key("y", .control), Key("z", [.super, .shift]): draft.stepForward()
-            case Key("o", .control): draft.editWholeFile()
+            case Key("o", .control): showDiff(!showsDiff)
             case .tab: draft.insert("    ")
             default: return .ignored
             }
@@ -66,7 +66,7 @@ extension Workspace {
         case Key("z"): zoom()
         case Key("r"): refresh += 1
         case Key("e"): edit()
-        case Key("E"): beginEditing(inline: false)
+        case Key("E"): showDiff(false); edit()
         case Key("y"):
             if focus.current == .review, let line, let lines = preview?.lines, lines.indices.contains(line) {
                 copy(lines[line].text)

@@ -19,12 +19,12 @@ struct ReviewLine: View, Equatable {
         }
     }
 
-    private var fill: Color {
+    var fill: Color {
         switch line.kind {
         case .addition: theme.addition
         case .deletion: theme.deletion
         case .header: theme.panel
-        default: active ? theme.raised : .default
+        default: .default
         }
     }
 
@@ -54,7 +54,7 @@ struct ReviewLine: View, Equatable {
     }
 
     private func number(_ n: Int?) -> some View {
-        Text(n.map(String.init) ?? " ").foregroundStyle(active ? theme.accent : theme.muted)
+        Text(n.map(String.init) ?? " ").foregroundStyle(theme.muted)
             .frame(width: digits, alignment: .trailing)
     }
 

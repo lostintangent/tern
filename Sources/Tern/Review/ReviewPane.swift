@@ -53,7 +53,7 @@ struct ReviewPane: View {
                 theme.tab("Diff", selected: workspace.showsDiff) { workspace.showDiff(true) }
             }
             if entry.change?.kind != .deleted {
-                theme.tab("File", selected: !workspace.showsDiff) { workspace.navigate { workspace.showDiff(false) } }
+                theme.tab("File", selected: !workspace.showsDiff) { workspace.showDiff(false) }
             }
             Spacer()
             if let draft = workspace.draft {
@@ -63,13 +63,9 @@ struct ReviewPane: View {
                 Text(status).foregroundStyle(theme.status(change.kind)).truncationMode(.middle)
                     .padding(.trailing, 2)
             }
-            if workspace.draft != nil {
+            if workspace.draft?.dirty == true {
                 Button(action: workspace.save) {
                     Text(" ⌃S Save ").bold().foregroundStyle(theme.accent, hovered: .default).background(theme.raised)
-                }
-            } else if workspace.preview?.document?.editable == true {
-                Button(action: workspace.edit) {
-                    Text(" e Edit ").bold().foregroundStyle(theme.accent, hovered: .default).background(theme.raised)
                 }
             }
         }
@@ -79,12 +75,12 @@ struct ReviewPane: View {
 
     @ViewBuilder private func content(_ entry: Entry) -> some View {
         if let preview = workspace.preview {
-            if preview.lines.isEmpty {
+            if preview.lines.isEmpty && workspace.draft == nil {
                 Text(preview.message ?? "Empty file").foregroundStyle(theme.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 let draft = workspace.draft
-                let diff = draft?.inline
+                let diff = draft?.buffer
                 let rows = diff?.visibleRows ?? preview.lines
                 let digits = max(3, String(max(preview.lines.last?.new ?? 0, preview.lines.last?.old ?? 0)).count)
                 let double = workspace.showsDiff && width >= 55
@@ -104,7 +100,7 @@ struct ReviewPane: View {
                     if let draft {
                         TextEditor(text: draft.binding, selection: Bindable(draft).selection)
                             .frame(height: 0)
-                            .onKeyPress(action: draft.inlineKey)
+                            .onKeyPress { draft.rowKey($0) }
                             .focused(workspace.focus, equals: .editor)
                     }
                 }

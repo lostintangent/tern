@@ -7,7 +7,8 @@ Usage: tern [--changes] [--reduce-motion] [folder or file]
        tern update
 
 Review the working tree against HEAD, or browse any folder.
-Press ? for shortcuts, e to edit, Ctrl-S to save, and q to quit.
+Click text or press e to type in Diff or File. Ctrl-S saves and Ctrl-O switches tabs.
+Press ? for shortcuts or q to quit while browsing.
 """
 
 if CommandLine.arguments.dropFirst().first == "update" {

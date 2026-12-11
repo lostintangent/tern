@@ -2,7 +2,7 @@ import Foundation
 
 struct Line: Identifiable, Equatable, Sendable {
     enum Kind { case header, context, addition, deletion, note }
-    let id: Int
+    var id: Int
     let kind: Kind
     var old: Int?
     var new: Int?
@@ -10,9 +10,9 @@ struct Line: Identifiable, Equatable, Sendable {
     var emphasis = [Range<String.Index>]()
 
     static func source(_ text: String, added: Bool = false) -> [Line] {
-        guard !text.isEmpty else { return [] }
+        if text.isEmpty { return [Line(id: 0, kind: .context, new: 1, text: "")] }
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-        if text.last == "\n" { lines.removeLast() }
+        if added && text.last == "\n" { lines.removeLast() }
         return lines.enumerated().map {
             Line(id: $0, kind: added ? .addition : .context, new: $0 + 1, text: String($1).visible)
         }
@@ -124,17 +124,34 @@ struct Preview: Sendable {
     }
     var message: String?
     private(set) var hunks = [Int]()
+    private var otherTab: [Line]?
+    private var showingFile = false
+
+    init(document: Document? = nil, lines: [Line] = []) {
+        self.document = document
+        self.lines = lines
+        hunks = lines.compactMap { $0.kind == .header ? $0.id : nil }
+    }
+
+    // Keep the exact same disk snapshot and Git comparison for both tabs.
+    mutating func showDiff(_ diff: Bool) {
+        guard let document, diff == showingFile else { return }
+        let next = otherTab ?? Line.source(document.text)
+        otherTab = lines
+        lines = next
+        showingFile.toggle()
+    }
 }
 
 extension Repository {
-    func preview(_ entry: Entry, diff: Bool) -> Preview {
+    func preview(_ entry: Entry) -> Preview {
         var preview = Preview()
         do {
             let change = entry.change
             if change?.kind != .deleted { preview.document = try document(entry.id) }
-            if !diff || change == nil {
+            if change == nil {
                 if let document = preview.document { preview.lines = Line.source(document.text) }
-                preview.message = change?.kind == .deleted ? "File deleted" : "Empty file"
+                preview.message = "Empty file"
             } else if change?.kind == .added || change?.kind == .untracked {
                 preview.lines = Line.source(preview.document?.text ?? "", added: true)
                 preview.message = "Empty file"

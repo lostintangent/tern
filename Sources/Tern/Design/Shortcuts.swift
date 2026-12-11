@@ -54,7 +54,7 @@ struct Shortcuts: View {
                 if width >= 70 && workspace.entry?.change != nil {
                     Hint("d", workspace.showsDiff ? "File" : "Diff") { workspace.showDiff(!workspace.showsDiff) }
                 }
-                if workspace.preview?.document?.editable == true { Hint("e", "Edit", workspace.edit) }
+                if workspace.preview?.document?.editable == true { Hint("e", "Type", workspace.edit) }
                 if width >= 86 && !workspace.project.changed.isEmpty {
                     Hint("n", "Next") { workspace.nextFile(1) }
                     Hint("p", "Prev") { workspace.nextFile(-1) }
@@ -104,13 +104,14 @@ struct Dialog: View {
                     pair("↑ ↓  j k", "Move through files or lines")
                     pair("← →  h l", "Parent, expand or open")
                     pair("Enter  Tab", "Open or switch panes")
-                    pair("/  f", "Filter paths or find in preview")
+                    pair("/  f", "Filter paths or find text")
                     pair("c  i", "Changes only or toggle ignored")
                     pair("n  p", "Next or previous changed file")
                     pair("[  ]", "Previous or next hunk")
                     pair("d", "Switch diff and file")
-                    pair("e  E", "Edit here or edit whole file")
-                    pair("⌃S  ⌃Z  ⌃Y", "Save, undo, redo in editor")
+                    pair("e  E", "Type here or in File")
+                    pair("⌃O", "Switch tabs while typing")
+                    pair("⌃S  ⌃Z  ⌃Y", "Save, undo, redo")
                     pair("y", "Copy path or selected line")
                     pair("z  r  q", "Zoom, refresh, quit")
                 }
