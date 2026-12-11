@@ -21,7 +21,7 @@ On an Apple silicon Mac running macOS 27 or newer, you can install Tern with one
 curl -fsSL https://raw.githubusercontent.com/lostintangent/tern/main/scripts/install.sh | sh
 ```
 
-The [installer](scripts/install.sh) puts `tern` in `~/.local/bin`. Run it again to update. Until the first release it builds from `main`, so you’ll need Git and Swift 6.4 or newer. After that it downloads the latest release and checks the archive before installing.
+The [installer](scripts/install.sh) downloads the [latest Mac binary](https://github.com/lostintangent/tern/releases/latest), checks its SHA-256 checksum, signature and version, then puts `tern` in `~/.local/bin`. You don’t need Swift or Xcode to install it. Run the same command again to update.
 
 Open your project and try one of these.
 

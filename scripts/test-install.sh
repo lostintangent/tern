@@ -7,20 +7,37 @@ trap 'rm -rf "$work"' EXIT
 export TERN_INSTALL_DIR="$work/test bin"
 export archives="$work/archives"
 export tag="v$(.build/dist/tern --version | cut -d ' ' -f 2)"
+export releases=https://github.com/lostintangent/tern/releases
+export requests="$work/requests"
+export redirect="$releases/tag/$tag"
 unset TERN_VERSION
 mkdir "$archives"
 cp .build/archives/tern-macos.zip{,.sha256} "$archives/"
 cat > "$work/curl" <<'STUB'
 #!/bin/sh
 set -eu
-url=https://github.com/lostintangent/tern/releases
-case "$*" in
-    *"$url/latest") echo "$url/tag/$tag" ;;
-    *"$url/download/"*) cp "$archives/${2##*/}" "$4" ;;
+case "$1" in
+    -fsS) url=$6 ;;
+    -fsSL) url=$2 ;;
     *) exit 1 ;;
+esac
+echo "$url" >> "$requests"
+case "$url" in
+    "$releases/latest") echo "$redirect" ;;
+    "$releases/download/"v*/tern-macos.zip|"$releases/download/"v*/tern-macos.zip.sha256)
+        cp "$archives/${url##*/}" "$4" ;;
+    *) echo "Unexpected request to $url" >&2; exit 1 ;;
 esac
 STUB
 chmod +x "$work/curl"
+# Fail even if an installer tries to build from source and then ignores the error.
+cat > "$work/unavailable" <<'STUB'
+#!/bin/sh
+echo "$0" >> "$requests"
+exit 1
+STUB
+chmod +x "$work/unavailable"
+for tool in swift swiftc xcrun git gh; do ln -s unavailable "$work/$tool"; done
 export PATH="$work:$PATH"
 target=$TERN_INSTALL_DIR/tern
 
@@ -33,7 +50,16 @@ expect_failure() {
 
 sh < scripts/install.sh
 cmp .build/dist/tern "$target"
+zip="$releases/download/$tag/tern-macos.zip"
+printf '%s\n' "$releases/latest" "$zip" "$zip.sha256" | cmp - "$requests"
+: > "$requests"
 TERN_VERSION="$tag" sh scripts/install.sh
+printf '%s\n' "$zip" "$zip.sha256" | cmp - "$requests"
+: > "$requests"
+redirect="$releases" expect_failure
+TERN_VERSION=main expect_failure
+printf '%s\n' "$releases/latest" | cmp - "$requests"
+cmp .build/dist/tern "$target"
 TERN_VERSION=v0.0.0-wrong expect_failure
 echo corrupted >> "$archives/tern-macos.zip"
 expect_failure

@@ -17,7 +17,7 @@ install_tern() {
     macos=$(sw_vers -productVersion)
     [ "${macos%%.*}" -ge 27 ] || fail "Tern needs macOS 27 or newer. This Mac runs $macos."
 
-    repo=https://github.com/lostintangent/tern
+    releases=https://github.com/lostintangent/tern/releases
     folder=${TERN_INSTALL_DIR:-"$HOME/.local/bin"}
     target=$folder/tern
     if [ -e "$target" ] || [ -L "$target" ]; then
@@ -27,15 +27,19 @@ install_tern() {
 
     version=${TERN_VERSION:-}
     if [ -z "$version" ]; then
-        # With no stable release yet, GitHub redirects /latest to the releases index.
-        latest=$(curl -fsS -o /dev/null -w '%{redirect_url}' "$repo/releases/latest") ||
+        # Follow the public release page, avoiding the GitHub API and its rate limits.
+        latest=$(curl -fsS -o /dev/null -w '%{redirect_url}' "$releases/latest") ||
             fail "Couldn’t check GitHub for a release."
         case "$latest" in
-            "$repo"/releases/tag/v*) version=${latest##*/} ;;
-            "$repo"/releases) version=main ;;
-            *) fail "Couldn’t identify the latest release. Set TERN_VERSION to a tag or main." ;;
+            "$releases"/tag/v*) version=${latest#"$releases/tag/"} ;;
+            "$releases") fail "No stable release is available yet." ;;
+            *) fail "Couldn’t identify the latest release. Set TERN_VERSION to a release tag." ;;
         esac
     fi
+    version=${version#v}
+    case "$version" in
+        ''|[!0-9]*|*[!0-9A-Za-z.+-]*) fail "Use a release version such as v0.1.0." ;;
+    esac
 
     mkdir -p "$folder" || fail "Choose a writable directory with TERN_INSTALL_DIR."
     work=$(mktemp -d "$folder/.tern-install.XXXXXXXX")
@@ -43,33 +47,19 @@ install_tern() {
     installed=
     trap 'rm -rf "$work"; [ -n "$installed" ] || exit 1' EXIT
     trap 'exit 1' HUP INT TERM
-    if [ "$version" = main ]; then
-        xcrun --find swift >/dev/null 2>&1 && xcrun --find git >/dev/null 2>&1 ||
-            fail "Building Tern needs Swift 6.4 and Git. Run xcode-select --install and try again."
-        echo "Building Tern from main with Swift…"
-        git clone --quiet --depth 1 --branch main "$repo.git" "$work/source" </dev/null ||
-            fail "Couldn’t download the source."
-        "$work/source/scripts/build.sh" </dev/null || fail "Couldn’t build Tern. Check the output above and make sure you have Swift 6.4 or newer."
-        binary=$work/source/.build/dist/tern
-    else
-        version=${version#v}
-        case "$version" in
-            ''|*[!0-9A-Za-z.+-]*) fail "Use a version such as v0.1.0 or main." ;;
-        esac
-        echo "Downloading Tern ${version}…"
-        url=$repo/releases/download/v$version/tern-macos.zip
-        curl -fsSL "$url" -o "$work/tern.zip" && curl -fsSL "$url.sha256" -o "$work/checksum" ||
-            fail "Couldn’t download Tern $version and its checksum."
-        expected=$(awk 'NR == 1 { print $1 }' "$work/checksum")
-        [ -n "$expected" ] && [ "$(shasum -a 256 "$work/tern.zip" | awk '{ print $1 }')" = "$expected" ] ||
-            fail "The archive didn’t match its SHA-256 checksum."
-        ditto -x -k "$work/tern.zip" "$work/release" || fail "Couldn’t unpack Tern."
-        binary=$work/release/tern
-    fi
 
+    echo "Downloading Tern ${version}…"
+    url=$releases/download/v$version/tern-macos.zip
+    curl -fsSL "$url" -o "$work/tern.zip" && curl -fsSL "$url.sha256" -o "$work/checksum" ||
+        fail "Couldn’t download Tern $version and its checksum."
+    expected=$(awk 'NR == 1 { print $1 }' "$work/checksum")
+    [ -n "$expected" ] && [ "$(shasum -a 256 "$work/tern.zip" | awk '{ print $1 }')" = "$expected" ] ||
+        fail "The archive didn’t match its SHA-256 checksum."
+    ditto -x -k "$work/tern.zip" "$work/release" || fail "Couldn’t unpack Tern."
+    binary=$work/release/tern
     [ -f "$binary" ] && [ ! -L "$binary" ] && is_tern "$binary" || fail "Invalid Tern signature."
     actual=$("$binary" --version </dev/null) || fail "Couldn’t run the new executable."
-    [ "$version" = main ] || [ "$actual" = "tern $version" ] || fail "Unexpected version $actual."
+    [ "$actual" = "tern $version" ] || fail "Unexpected version $actual."
     # The temporary directory and target share a filesystem, so replacement is atomic.
     mv -f "$binary" "$target" || fail "Couldn’t install at $target."
     installed=yes

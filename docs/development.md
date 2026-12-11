@@ -4,13 +4,13 @@ Tern is a Swift 6.4 package for macOS 27. [Starling](https://github.com/lostinta
 
 ## Installing Tern
 
-From a checkout, use `swift run -c release tern .` to try it in this repository. For an installed copy, run `scripts/install.sh`. Set `TERN_INSTALL_DIR` to choose a directory and `TERN_VERSION` to pin a release tag or build from `main`.
+Run `scripts/install.sh` to install the latest stable binary. It reads GitHub’s public `/releases/latest` redirect and downloads the archive and checksum directly from the tag’s release page. This avoids GitHub API rate limits. Set `TERN_INSTALL_DIR` to choose a directory or `TERN_VERSION` to pin a release or prerelease and skip the redirect.
 
 ```sh
-TERN_INSTALL_DIR="$HOME/bin" TERN_VERSION=main scripts/install.sh
+TERN_INSTALL_DIR="$HOME/bin" TERN_VERSION=v0.1.0 scripts/install.sh
 ```
 
-The installer leaves your shell configuration alone. It refuses to replace symlinks or another program named `tern`. It checks the candidate’s code signature and runs it with `--version` before moving it into place. To uninstall the default copy, remove `~/.local/bin/tern`.
+The installer leaves your shell configuration alone. It refuses to replace symlinks or another program named `tern`. It checks the archive’s SHA-256 checksum, verifies the executable’s signature and runs it with `--version` before moving it into place. If the release is unavailable, the installer stops and leaves your current copy intact. To uninstall the default copy, remove `~/.local/bin/tern`.
 
 ## Finding your way around
 
